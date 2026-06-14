@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Download, Minus, Plus, Shield, Trash2 } from "lucide-react";
+import { Download, Mail, Minus, Plus, Shield, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import { prepareImage } from "../lib/image";
 import { createId } from "../lib/id";
@@ -151,6 +151,35 @@ export function ToolboxTab({ toolbox, tickets, onChangeToolbox, onClearLocalData
                 <Trash2 size={14} />
                 Clear local data
               </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 rounded-2xl p-4" style={{ background: "#FDFAF6", border: "1px solid rgba(74,55,40,0.08)" }}>
+          <div className="flex items-start gap-3">
+            <Mail size={18} color="#7A9E7E" style={{ marginTop: 2, flexShrink: 0 }} />
+            <div>
+              <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#7A9E7E", margin: 0 }}>Contact</p>
+              <p style={{ fontFamily: "'Noto Sans SC', sans-serif", fontSize: 12, color: "#8B7355", lineHeight: 1.6, margin: "4px 0 10px" }}>
+                Questions, feedback, or data requests can be sent by email.
+              </p>
+              <a
+                href="mailto:2434895003@qq.com?subject=Memory%20Garden%20Support"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  color: "#4A3728",
+                  fontSize: 12,
+                  textDecoration: "none",
+                  background: "#EDE6DB",
+                  borderRadius: 12,
+                  padding: "8px 12px",
+                }}
+              >
+                <Mail size={14} />
+                2434895003@qq.com
+              </a>
             </div>
           </div>
         </div>
