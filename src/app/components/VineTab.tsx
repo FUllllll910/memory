@@ -1,59 +1,63 @@
-import { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { FlowerSVG } from "./FlowerSVG";
 import { TicketDetail } from "./TicketDetail";
-import type { Ticket } from "../types";
+import type { Ticket, ToolboxState } from "../types";
 
 interface VineTabProps {
   tickets: Ticket[];
+  toolbox: ToolboxState;
+  onUpdateTicket: (ticket: Ticket) => void;
+  onDeleteTicket: (ticketId: string) => void;
 }
 
-function groupByDate(tickets: Ticket[]): { date: string; items: Ticket[] }[] {
-  const map: Record<string, Ticket[]> = {};
-  const sorted = [...tickets].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  for (const t of sorted) {
-    if (!map[t.date]) map[t.date] = [];
-    map[t.date].push(t);
-  }
-  return Object.entries(map).map(([date, items]) => ({ date, items }));
-}
-
-const NODE_HEIGHT = 170;
+const NODE_HEIGHT = 154;
 const VINE_X = 52;
 
-function buildVinePath(groups: { date: string; items: Ticket[] }[]): string {
+function groupByDate(tickets: Ticket[]): { date: string; items: Ticket[] }[] {
+  const groups: Record<string, Ticket[]> = {};
+  const sorted = [...tickets].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  for (const ticket of sorted) {
+    const date = ticket.date.slice(0, 10);
+    if (!groups[date]) groups[date] = [];
+    groups[date].push(ticket);
+  }
+
+  return Object.entries(groups).map(([date, items]) => ({
+    date,
+    items: items.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+  }));
+}
+
+function buildVinePath(groups: { date: string; items: Ticket[] }[]) {
   if (groups.length === 0) return "";
-  const totalHeight = groups.length * NODE_HEIGHT + 120;
-  const segments: string[] = [];
+  const rootY = 60 + groups.length * NODE_HEIGHT + 60;
+  const segments: string[] = [`M${VINE_X} ${rootY}`];
 
-  let y = 60;
-  segments.push(`M${VINE_X} 20`);
-
-  for (let i = 0; i < groups.length; i++) {
-    const nextY = y + NODE_HEIGHT;
-    const swayX = i % 2 === 0 ? VINE_X - 14 : VINE_X + 14;
-    segments.push(`C${swayX} ${y + 20} ${swayX} ${nextY - 20} ${VINE_X} ${nextY}`);
+  let y = rootY;
+  for (let index = groups.length - 1; index >= 0; index -= 1) {
+    const nextY = 60 + index * NODE_HEIGHT;
+    const swayX = index % 2 === 0 ? VINE_X - 14 : VINE_X + 14;
+    segments.push(`C${swayX} ${y - 20} ${swayX} ${nextY + 20} ${VINE_X} ${nextY}`);
     y = nextY;
   }
 
-  segments.push(`C${VINE_X - 8} ${y + 20} ${VINE_X + 8} ${y + 50} ${VINE_X} ${y + 60}`);
+  segments.push(`C${VINE_X - 8} ${y - 14} ${VINE_X + 8} ${y - 28} ${VINE_X} 20`);
   return segments.join(" ");
 }
 
-export function VineTab({ tickets }: VineTabProps) {
+export function VineTab({ tickets, toolbox, onUpdateTicket, onDeleteTicket }: VineTabProps) {
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const groups = groupByDate(tickets);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [pathLength, setPathLength] = useState(0);
   const pathRef = useRef<SVGPathElement>(null);
+  const [, setPathLength] = useState(0);
 
   const totalHeight = groups.length * NODE_HEIGHT + 200;
   const vinePath = buildVinePath(groups);
 
   useEffect(() => {
-    if (pathRef.current) {
-      setPathLength(pathRef.current.getTotalLength());
-    }
+    if (pathRef.current) setPathLength(pathRef.current.getTotalLength());
   }, [vinePath]);
 
   if (tickets.length === 0) {
@@ -70,32 +74,17 @@ export function VineTab({ tickets }: VineTabProps) {
 
   return (
     <div className="w-full h-full flex flex-col" style={{ background: "#F7F3EE" }}>
-      {/* Header */}
       <div className="px-6 pt-5 pb-3 flex-shrink-0">
         <h2 style={{ fontFamily: "'Caveat', cursive", fontSize: 26, color: "#4A3728", margin: 0 }}>Memory Vine</h2>
         <p style={{ fontSize: 12, color: "#8B7355", margin: "2px 0 0", fontFamily: "'Noto Sans SC', sans-serif" }}>
-          {tickets.length} memories · climb the vine through time
+          {tickets.length} memories - climb the vine through time
         </p>
       </div>
 
-      {/* Scrollable vine */}
       <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
         <div style={{ position: "relative", width: "100%", minHeight: totalHeight }}>
-          {/* SVG vine */}
-          <svg
-            ref={svgRef}
-            className="absolute left-0 top-0 pointer-events-none"
-            style={{ width: VINE_X * 2 + 20, height: totalHeight, overflow: "visible" }}
-          >
-            {/* Vine shadow */}
-            <path
-              d={vinePath}
-              fill="none"
-              stroke="rgba(122,158,126,0.2)"
-              strokeWidth="7"
-              strokeLinecap="round"
-            />
-            {/* Main vine */}
+          <svg className="absolute left-0 top-0 pointer-events-none" style={{ width: VINE_X * 2 + 20, height: totalHeight, overflow: "visible" }}>
+            <path d={vinePath} fill="none" stroke="rgba(122,158,126,0.2)" strokeWidth="7" strokeLinecap="round" />
             <motion.path
               ref={pathRef}
               d={vinePath}
@@ -107,22 +96,13 @@ export function VineTab({ tickets }: VineTabProps) {
               animate={{ pathLength: 1, opacity: 1 }}
               transition={{ duration: 1.8, ease: "easeOut" }}
             />
-            {/* Vine texture overlay — lighter center highlight */}
-            <path
-              d={vinePath}
-              fill="none"
-              stroke="rgba(200,230,190,0.5)"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
+            <path d={vinePath} fill="none" stroke="rgba(200,230,190,0.5)" strokeWidth="1.5" strokeLinecap="round" />
 
-            {/* Decorative leaves along vine */}
-            {groups.map((_, i) => {
-              const nodeY = 60 + i * NODE_HEIGHT;
-              const leafSide = i % 2 === 0;
+            {groups.map((_, index) => {
+              const nodeY = 60 + index * NODE_HEIGHT;
+              const leafSide = index % 2 === 0;
               return (
-                <g key={`leaf-${i}`}>
-                  {/* Primary leaf */}
+                <g key={`node-${index}`}>
                   <ellipse
                     cx={VINE_X + (leafSide ? 22 : -22)}
                     cy={nodeY + NODE_HEIGHT * 0.35}
@@ -132,7 +112,6 @@ export function VineTab({ tickets }: VineTabProps) {
                     transform={`rotate(${leafSide ? 35 : -35} ${VINE_X + (leafSide ? 22 : -22)} ${nodeY + NODE_HEIGHT * 0.35})`}
                     opacity="0.75"
                   />
-                  {/* Secondary leaf */}
                   <ellipse
                     cx={VINE_X + (leafSide ? -18 : 18)}
                     cy={nodeY + NODE_HEIGHT * 0.65}
@@ -142,70 +121,39 @@ export function VineTab({ tickets }: VineTabProps) {
                     transform={`rotate(${leafSide ? -28 : 28} ${VINE_X + (leafSide ? -18 : 18)} ${nodeY + NODE_HEIGHT * 0.65})`}
                     opacity="0.6"
                   />
-                  {/* Node circle on vine */}
-                  <circle
-                    cx={VINE_X}
-                    cy={nodeY}
-                    r="7"
-                    fill="#FDFAF6"
-                    stroke="#7A9E7E"
-                    strokeWidth="2.5"
-                  />
+                  <circle cx={VINE_X} cy={nodeY} r="7" fill="#FDFAF6" stroke="#7A9E7E" strokeWidth="2.5" />
                   <circle cx={VINE_X} cy={nodeY} r="3.5" fill="#7A9E7E" />
                 </g>
               );
             })}
 
-            {/* Root at bottom */}
-            {groups.length > 0 && (
-              <g>
-                <ellipse
-                  cx={VINE_X}
-                  cy={60 + groups.length * NODE_HEIGHT + 70}
-                  rx="14"
-                  ry="6"
-                  fill="#A8C5A0"
-                  opacity="0.5"
-                />
-                <text
-                  x={VINE_X}
-                  y={60 + groups.length * NODE_HEIGHT + 90}
-                  textAnchor="middle"
-                  fill="#8B7355"
-                  fontSize="10"
-                  fontFamily="'Noto Sans SC', sans-serif"
-                  opacity="0.5"
-                >
-                  root
-                </text>
-              </g>
-            )}
+            <g>
+              <ellipse cx={VINE_X} cy={60 + groups.length * NODE_HEIGHT + 70} rx="14" ry="6" fill="#A8C5A0" opacity="0.5" />
+              <text x={VINE_X} y={60 + groups.length * NODE_HEIGHT + 90} textAnchor="middle" fill="#8B7355" fontSize="10" fontFamily="'Noto Sans SC', sans-serif" opacity="0.5">
+                root
+              </text>
+            </g>
           </svg>
 
-          {/* Date nodes content */}
           <div style={{ paddingLeft: VINE_X * 2 + 16, paddingRight: 16, paddingTop: 44 }}>
-            {groups.map((group, gi) => (
+            {groups.map((group, groupIndex) => (
               <motion.div
                 key={group.date}
                 style={{ minHeight: NODE_HEIGHT, paddingBottom: 16 }}
                 initial={{ opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: gi * 0.07 + 0.3 }}
+                transition={{ delay: groupIndex * 0.07 + 0.3 }}
               >
-                {/* Date label */}
                 <div className="flex items-center gap-2 mb-2.5">
-                  <div
-                    className="rounded-full px-3 py-0.5"
-                    style={{ background: "rgba(122,158,126,0.15)", border: "1px solid rgba(122,158,126,0.3)" }}
-                  >
-                    <span style={{ fontFamily: "'Caveat', cursive", fontSize: 14, color: "#7A9E7E" }}>
-                      {formatDate(group.date)}
-                    </span>
+                  <div className="rounded-full px-3 py-0.5" style={{ background: "rgba(122,158,126,0.15)", border: "1px solid rgba(122,158,126,0.3)" }}>
+                    <span style={{ fontFamily: "'Caveat', cursive", fontSize: 14, color: "#7A9E7E" }}>{group.date}</span>
                   </div>
+                  <span style={{ fontSize: 11, color: "#C9A882", fontFamily: "'Noto Sans SC', sans-serif" }}>
+                    {group.items.length} {group.items.length === 1 ? "flower" : "flowers"}
+                  </span>
                 </div>
 
-                {/* Ticket cards */}
-                <div className="flex flex-wrap gap-2.5">
+                <div className="flex gap-2.5 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
                   {group.items.map((ticket) => (
                     <motion.button
                       key={ticket.id}
@@ -213,6 +161,7 @@ export function VineTab({ tickets }: VineTabProps) {
                       style={{
                         width: 88,
                         height: 108,
+                        flex: "0 0 auto",
                         background: "#FDFAF6",
                         border: "1px solid rgba(74,55,40,0.1)",
                         boxShadow: "0 2px 8px rgba(74,55,40,0.06)",
@@ -231,14 +180,10 @@ export function VineTab({ tickets }: VineTabProps) {
                         </div>
                       )}
                       <div className="px-2 py-1.5">
-                        <p
-                          className="truncate"
-                          style={{ fontSize: 10, color: "#4A3728", fontFamily: "'Noto Sans SC', sans-serif", margin: 0, lineHeight: 1.4 }}
-                        >
-                          {ticket.title}
+                        <p className="truncate" style={{ fontSize: 10, color: "#4A3728", fontFamily: "'Noto Sans SC', sans-serif", margin: 0, lineHeight: 1.4 }}>
+                          {ticket.isExample ? "Example" : ticket.title}
                         </p>
                       </div>
-                      {/* Flower badge */}
                       <div className="absolute top-1 right-1">
                         <FlowerSVG type={ticket.flowerType} color={ticket.flowerColor} size={16} rotation={ticket.flowerRotation} />
                       </div>
@@ -253,19 +198,21 @@ export function VineTab({ tickets }: VineTabProps) {
 
       <AnimatePresence>
         {selectedTicket && (
-          <TicketDetail ticket={selectedTicket} onClose={() => setSelectedTicket(null)} />
+          <TicketDetail
+            ticket={selectedTicket}
+            toolbox={toolbox}
+            onClose={() => setSelectedTicket(null)}
+            onEdit={(updatedTicket) => {
+              onUpdateTicket(updatedTicket);
+              setSelectedTicket(updatedTicket);
+            }}
+            onDelete={(ticketId) => {
+              onDeleteTicket(ticketId);
+              setSelectedTicket(null);
+            }}
+          />
         )}
       </AnimatePresence>
     </div>
   );
-}
-
-function formatDate(dateStr: string) {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const diff = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  if (diff < 7) return `${diff} days ago`;
-  return `${d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 }

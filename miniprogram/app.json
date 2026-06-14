@@ -1,0 +1,12 @@
+{
+  "pages": [
+    "pages/webapp/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "记忆花园",
+    "navigationBarBackgroundColor": "#F7F3EE",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F3EE",
+    "navigationStyle": "custom"
+  }
+}

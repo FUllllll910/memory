@@ -1,0 +1,58 @@
+<view class="page">
+  <view class="header">
+    <text class="title">Memory Vine</text>
+    <text class="subtitle">Climb through your scanned memories</text>
+  </view>
+
+  <scroll-view scroll-y class="timeline">
+    <view class="vine">
+      <view class="vine-line"></view>
+      <view class="vine-glow"></view>
+      <view class="root">root</view>
+    </view>
+
+    <view class="group g1">
+      <view class="node"></view>
+      <view class="leaf l1"></view>
+      <view class="date">2026-06-08</view>
+      <scroll-view scroll-x class="cards">
+        <view class="memory-card">
+          <view class="thumb concert"></view>
+          <text class="card-title">Example</text>
+          <view class="mini-flower"></view>
+        </view>
+        <view class="memory-card faded">
+          <view class="thumb pass"></view>
+          <text class="card-title">Ticket</text>
+          <view class="mini-flower purple"></view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="group g2">
+      <view class="node"></view>
+      <view class="leaf l2"></view>
+      <view class="date">2026-05-21</view>
+      <scroll-view scroll-x class="cards">
+        <view class="memory-card">
+          <view class="thumb photo"></view>
+          <text class="card-title">Instant Photo</text>
+          <view class="mini-flower yellow"></view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="group g3">
+      <view class="node"></view>
+      <view class="leaf l3"></view>
+      <view class="date">2026-04-12</view>
+      <scroll-view scroll-x class="cards">
+        <view class="memory-card">
+          <view class="thumb receipt"></view>
+          <text class="card-title">Receipt</text>
+          <view class="mini-flower green"></view>
+        </view>
+      </scroll-view>
+    </view>
+  </scroll-view>
+</view>

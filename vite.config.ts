@@ -16,8 +16,21 @@ function figmaAssetResolver() {
   }
 }
 
+function frontendSecretGuard() {
+  return {
+    name: 'frontend-secret-guard',
+    configResolved() {
+      const forbidden = Object.keys(process.env).filter((key) => /APP_SECRET|APPSECRET|WECHAT_SECRET|WECHAT_APP_SECRET/i.test(key))
+      if (forbidden.length > 0) {
+        throw new Error(`Do not expose backend secrets to the frontend build: ${forbidden.join(', ')}`)
+      }
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    frontendSecretGuard(),
     figmaAssetResolver(),
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them

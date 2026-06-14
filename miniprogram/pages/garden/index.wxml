@@ -1,0 +1,210 @@
+<view class="app-shell">
+  <view class="app-topbar">
+    <text class="app-brand">Memory Garden</text>
+    <button class="profile-chip" bindtap="handleWechatLogin">
+      <text class="profile-name">{{profile.signedIn ? profile.nickName : 'Guest'}}</text>
+      <image wx:if="{{profile.avatarUrl}}" class="profile-avatar" src="{{profile.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="profile-avatar flower-avatar">
+        <view class="fa-petal fa-top"></view>
+        <view class="fa-petal fa-left"></view>
+        <view class="fa-petal fa-right"></view>
+        <view class="fa-petal fa-bottom"></view>
+        <view class="fa-core"></view>
+      </view>
+    </button>
+  </view>
+
+  <view class="app-body">
+    <view wx:if="{{activeTab === 'garden'}}" class="tab-page garden-page">
+      <view class="garden-canvas">
+        <view class="grass grass-1"></view>
+        <view class="grass grass-2"></view>
+        <view class="grass grass-3"></view>
+        <view class="grass grass-4"></view>
+        <view class="speck speck-1"></view>
+        <view class="speck speck-2"></view>
+        <view class="speck speck-3"></view>
+        <view class="speck speck-4"></view>
+
+        <view class="flower rose-flower" bindtap="openTicket">
+          <view class="flower-leaf leaf-left"></view>
+          <view class="flower-leaf leaf-right"></view>
+          <view class="flower-stem"></view>
+          <view class="rose-petal rose-p1"></view>
+          <view class="rose-petal rose-p2"></view>
+          <view class="rose-petal rose-p3"></view>
+          <view class="rose-petal rose-p4"></view>
+          <view class="rose-core"></view>
+          <view class="example-pill">Example</view>
+        </view>
+
+        <view class="flower tulip-flower">
+          <view class="flower-leaf leaf-left"></view>
+          <view class="flower-stem"></view>
+          <view class="tulip-head"></view>
+        </view>
+
+        <view class="garden-hint">1 flower - drag and pinch to explore</view>
+      </view>
+
+      <view class="zoom-group">
+        <button>-</button>
+        <button>+</button>
+      </view>
+
+      <button class="fab-shovel" bindtap="toggleScanSheet">
+        <view class="shovel-handle"></view>
+        <view class="shovel-head"></view>
+        <view class="shovel-line"></view>
+      </button>
+    </view>
+
+    <view wx:elif="{{activeTab === 'vine'}}" class="tab-page vine-page">
+      <view class="vine-header">
+        <text class="page-title">Memory Vine</text>
+        <text class="page-caption">1 memories - climb the vine through time</text>
+      </view>
+      <scroll-view scroll-y class="vine-scroll">
+        <view class="vine-stage">
+          <view class="vine-line"></view>
+          <view class="vine-highlight"></view>
+          <view class="vine-root">root</view>
+
+          <view class="vine-node node-a"></view>
+          <view class="vine-leaf leaf-a"></view>
+          <view class="vine-group group-a">
+            <view class="date-pill">2026-06-08</view>
+            <text class="count-label">1 ticket</text>
+            <scroll-view scroll-x class="memory-row">
+              <button class="memory-card" bindtap="openTicket">
+                <view class="memory-thumb">
+                  <view class="thumb-line l1"></view>
+                  <view class="thumb-line l2"></view>
+                </view>
+                <text class="memory-title">Example</text>
+                <view class="tiny-flower"></view>
+              </button>
+            </scroll-view>
+          </view>
+
+          <view class="vine-node node-b"></view>
+          <view class="vine-leaf leaf-b"></view>
+          <view class="vine-group group-b">
+            <view class="date-pill soft">2026-05-21</view>
+            <text class="count-label">preview</text>
+            <scroll-view scroll-x class="memory-row">
+              <view class="memory-card pale">
+                <view class="memory-thumb photo-thumb"></view>
+                <text class="memory-title">Instant Photo</text>
+                <view class="tiny-flower purple"></view>
+              </view>
+              <view class="memory-card pale">
+                <view class="memory-thumb pass-thumb"></view>
+                <text class="memory-title">Travel Pass</text>
+                <view class="tiny-flower yellow"></view>
+              </view>
+            </scroll-view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view wx:else class="tab-page toolbox-page">
+      <view class="toolbox-header">
+        <view>
+          <text class="page-title">Treasure Box</text>
+          <text class="page-caption">Sticker materials for decorating memories</text>
+        </view>
+        <button class="backup-button" bindtap="handleBackup">↓</button>
+      </view>
+
+      <scroll-view scroll-y class="toolbox-scroll">
+        <view class="tool-section">
+          <text class="section-title">My Stickers</text>
+          <view class="sticker-grid">
+            <button class="sticker-tile upload" bindtap="handleUpload">+</button>
+            <view class="sticker-tile tape"></view>
+            <view class="sticker-tile pin"></view>
+            <view class="sticker-tile sticker-star">✦</view>
+          </view>
+        </view>
+
+        <view class="tool-section">
+          <text class="section-title">Default Sticker Library</text>
+          <view class="emoji-grid">
+            <view wx:for="{{stickers}}" wx:key="*this" class="emoji-tile">{{item}}</view>
+          </view>
+        </view>
+
+        <view class="how-card">
+          <text class="how-title">How to use</text>
+          <text class="how-text">Open any ticket in the Garden or Vine tab, tap edit, then add stickers or adjust brushes directly on the ticket.</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <button class="nav-item {{activeTab === 'garden' ? 'active' : ''}}" data-tab="garden" bindtap="switchTab">
+      <view class="nav-icon garden-icon">
+        <view class="nav-petal n1"></view><view class="nav-petal n2"></view><view class="nav-petal n3"></view><view class="nav-petal n4"></view><view class="nav-core"></view>
+      </view>
+      <text>Garden</text>
+    </button>
+    <button class="nav-item {{activeTab === 'vine' ? 'active' : ''}}" data-tab="vine" bindtap="switchTab">
+      <view class="nav-icon vine-icon"><view></view></view>
+      <text>Memory Vine</text>
+    </button>
+    <button class="nav-item {{activeTab === 'toolbox' ? 'active' : ''}}" data-tab="toolbox" bindtap="switchTab">
+      <view class="nav-icon box-icon"></view>
+      <text>Treasure Box</text>
+    </button>
+  </view>
+
+  <view wx:if="{{showTicket}}" class="modal-mask" bindtap="closeTicket">
+    <view class="ticket-modal" catchtap="noop">
+      <button class="modal-close" bindtap="closeTicket">×</button>
+      <view class="ticket-image">
+        <text class="ticket-mark">TICKET</text>
+        <text class="ticket-main">Spring Concert</text>
+        <view class="ticket-doodle"></view>
+        <view class="ticket-sticker">✦</view>
+      </view>
+      <view class="ticket-content">
+        <view class="ticket-row">
+          <view>
+            <text class="ticket-title">Example: Spring Concert</text>
+            <text class="ticket-date">Example - 2026-06-08</text>
+          </view>
+          <button class="edit-btn" bindtap="toggleEditor">✎</button>
+        </view>
+        <text class="ticket-note">Tap this flower to preview how a scanned ticket opens and how editing works.</text>
+        <view wx:if="{{editorOpen}}" class="editor-panel">
+          <view class="editor-tabs">
+            <text>Brush</text><text>Eraser</text><text>Sticker</text><text>Tags</text>
+          </view>
+          <view class="color-row">
+            <view class="color c1"></view><view class="color c2"></view><view class="color c3"></view><view class="color c4"></view><view class="color c5"></view>
+          </view>
+        </view>
+        <view class="tag-row"><text>example</text><text>music</text></view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showScanSheet}}" class="modal-mask sheet-mask" bindtap="toggleScanSheet">
+    <view class="scan-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <text class="sheet-title">Preview Scan</text>
+      <view class="scan-preview">
+        <text class="scan-title">Scanned Ticket</text>
+        <text class="scan-subtitle">Brush · Eraser · Stickers · Tags</text>
+        <view class="scan-sticker">✦</view>
+      </view>
+      <view class="editor-tabs scan-tools">
+        <text>Brush</text><text>Eraser</text><text>Sticker</text><text>Tags</text>
+      </view>
+      <button class="plant-button" bindtap="toggleScanSheet">Plant this flower</button>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,60 @@
+<view class="page">
+  <view class="header">
+    <view>
+      <text class="title">Treasure Box</text>
+      <text class="subtitle">Sticker materials for decorating memories</text>
+    </view>
+    <button class="backup" bindtap="handleBackup">↓</button>
+  </view>
+
+  <view class="section">
+    <text class="section-title">My Stickers</text>
+    <view class="sticker-grid">
+      <view class="sticker upload" bindtap="handleUpload">+</view>
+      <view class="sticker custom tape"></view>
+      <view class="sticker custom pin"></view>
+      <view class="sticker custom star">✦</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <text class="section-title">Default Sticker Library</text>
+    <view class="emoji-grid">
+      <text>✿</text>
+      <text>♡</text>
+      <text>✦</text>
+      <text>★</text>
+      <text>⌁</text>
+      <text>⌇</text>
+      <text>!</text>
+      <text>#</text>
+      <text>♪</text>
+      <text>✓</text>
+    </view>
+  </view>
+
+  <view class="section">
+    <text class="section-title">Edit Tools Preview</text>
+    <view class="tool-card">
+      <view class="tool-row">
+        <text class="tool-label">Brush</text>
+        <view class="brush-colors">
+          <view class="swatch c1"></view>
+          <view class="swatch c2"></view>
+          <view class="swatch c3"></view>
+          <view class="swatch c4"></view>
+          <view class="swatch c5"></view>
+        </view>
+      </view>
+      <view class="slider">
+        <view class="slider-fill"></view>
+      </view>
+      <view class="tool-tabs">
+        <text>Brush</text>
+        <text>Eraser</text>
+        <text>Sticker</text>
+        <text>Tags</text>
+      </view>
+    </view>
+  </view>
+</view>

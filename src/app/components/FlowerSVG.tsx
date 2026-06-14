@@ -1,6 +1,6 @@
 import React from "react";
 
-export type FlowerType = "daisy" | "tulip" | "sunflower" | "rose" | "poppy" | "lavender";
+export type FlowerType = "daisy" | "tulip" | "sunflower" | "rose" | "poppy" | "lavender" | "cosmos" | "bluebell";
 
 interface FlowerSVGProps {
   type: FlowerType;
@@ -105,12 +105,43 @@ export function FlowerSVG({ type, color, size = 48, rotation = 0, bloomed = true
         </svg>
       );
 
+    case "cosmos":
+      return (
+        <svg width={s} height={s * 1.3} viewBox="0 0 40 52" fill="none" style={style}>
+          <path d="M20 50 C20 38 21 28 20 18" stroke="#7A9E7E" strokeWidth="2" strokeLinecap="round"/>
+          <ellipse cx="26" cy="34" rx="5" ry="3" fill="#A8C5A0" transform="rotate(25 26 34)" opacity="0.8"/>
+          {[0,60,120,180,240,300].map((a, i) => (
+            <path
+              key={i}
+              d={`M20 18 C${20 + 5 * Math.cos((a - 90) * Math.PI / 180)} ${18 + 5 * Math.sin((a - 90) * Math.PI / 180)} ${20 + 13 * Math.cos((a - 90) * Math.PI / 180)} ${18 + 13 * Math.sin((a - 90) * Math.PI / 180)} ${20 + 9 * Math.cos((a - 90) * Math.PI / 180)} ${18 + 9 * Math.sin((a - 90) * Math.PI / 180)}Z`}
+              fill={color}
+              opacity="0.86"
+            />
+          ))}
+          <circle cx="20" cy="18" r="4.5" fill="#F5D37A"/>
+        </svg>
+      );
+
+    case "bluebell":
+      return (
+        <svg width={s * 0.75} height={s * 1.4} viewBox="0 0 30 56" fill="none" style={style}>
+          <path d="M15 54 C14 40 16 29 15 16" stroke="#7A9E7E" strokeWidth="1.8" strokeLinecap="round"/>
+          <ellipse cx="10" cy="38" rx="5" ry="2.8" fill="#A8C5A0" transform="rotate(-30 10 38)" opacity="0.8"/>
+          {[0,1,2,3].map((i) => (
+            <g key={i} transform={`translate(${i % 2 === 0 ? 7 : 16} ${14 + i * 7}) rotate(${i % 2 === 0 ? -16 : 18})`}>
+              <path d="M0 0 C5 1 7 5 5 10 C3 13 -3 13 -5 10 C-7 5 -5 1 0 0Z" fill={color} opacity="0.88"/>
+              <path d="M-4 10 Q0 7 4 10" stroke="#FDFAF6" strokeWidth="0.8" opacity="0.6"/>
+            </g>
+          ))}
+        </svg>
+      );
+
     default:
       return null;
   }
 }
 
-export const FLOWER_TYPES: FlowerType[] = ["daisy", "tulip", "sunflower", "rose", "poppy", "lavender"];
+export const FLOWER_TYPES: FlowerType[] = ["daisy", "tulip", "sunflower", "rose", "poppy", "lavender", "cosmos", "bluebell"];
 
 export const FLOWER_COLORS: Record<FlowerType, string[]> = {
   daisy: ["#F5E6D3", "#FAD7B5", "#F2C9A0", "#EBD5C2"],
@@ -119,4 +150,6 @@ export const FLOWER_COLORS: Record<FlowerType, string[]> = {
   rose: ["#D4708A", "#C96882", "#E08090", "#B85A72"],
   poppy: ["#D4604A", "#E07055", "#C85848", "#D86850"],
   lavender: ["#B8A9C9", "#A898BE", "#C4B2D0", "#9E8AB8"],
+  cosmos: ["#E8B4B8", "#F2C9D4", "#D4A5C4", "#F0B7A4"],
+  bluebell: ["#91A9D8", "#A8BCE6", "#8EA4C8", "#B8A9C9"],
 };
