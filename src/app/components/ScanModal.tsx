@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Camera, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Type, Undo2, Upload, X } from "lucide-react";
+import { Camera, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Sparkles, Type, Undo2, Upload, X } from "lucide-react";
 import { FlowerSVG } from "./FlowerSVG";
 import { createId } from "../lib/id";
+import { suggestMemoryMetadata, type MemoryAiSuggestion } from "../lib/aiOrganizer";
 import { cropCanvasByBox, cropDataUrlByBox, prepareManualCropImage, titleFromFileName, type CropBox } from "../lib/image";
 import { createEmptyTicketDraft, type TicketDraft } from "../lib/ticketDraft";
 import type { BrushType, TicketDecoration, ToolboxState } from "../types";
@@ -53,6 +54,8 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [lastPos, setLastPos] = useState({ x: 0, y: 0 });
   const [processing, setProcessing] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<MemoryAiSuggestion | null>(null);
   const [error, setError] = useState("");
   const [previewAspect, setPreviewAspect] = useState<number | null>(null);
   const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string | undefined>();
@@ -73,6 +76,10 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   const scanLoopRef = useRef<number | null>(null);
 
   useEffect(() => () => stopInlineCamera(), []);
+
+  useEffect(() => {
+    setAiSuggestion(null);
+  }, [previewUrl]);
 
   useEffect(() => {
     if (!cameraOpen || !videoRef.current || !cameraStreamRef.current) return;
@@ -252,6 +259,37 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
       ...flowerTraits,
     });
     onClose();
+  };
+
+  const handleAiOrganize = async () => {
+    setAiLoading(true);
+    setError("");
+    try {
+      setAiSuggestion(
+        await suggestMemoryMetadata({
+          imageDataUrl: previewUrl || undefined,
+          imageName,
+          date,
+          aspect: previewAspect || reviewAspect,
+          existingTitle: title,
+          existingNote: note,
+          existingTags: tags,
+        }),
+      );
+    } catch (caught) {
+      setError(readErrorMessage(caught, "AI suggestions are unavailable. You can still edit this scan manually."));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const applyAiSuggestion = (target: "title" | "tags" | "note" | "all") => {
+    if (!aiSuggestion) return;
+    if (target === "title" || target === "all") setTitle(aiSuggestion.title);
+    if (target === "note" || target === "all") setNote(aiSuggestion.note);
+    if (target === "tags" || target === "all") {
+      setTags((current) => Array.from(new Set([...current, ...aiSuggestion.tags])));
+    }
   };
 
   const pushHistory = () => {
@@ -714,6 +752,8 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                   {activeTool === "tag" && <TagEditor tags={tags} draft={tagDraft} onDraft={setTagDraft} onAdd={addTag} onRemove={(tag) => setTags((current) => current.filter((item) => item !== tag))} />}
                 </div>
 
+                <AiOrganizePanel suggestion={aiSuggestion} loading={aiLoading} onAnalyze={handleAiOrganize} onApply={applyAiSuggestion} />
+
                 <div>
                   <label style={labelStyle}>Scan Name</label>
                   <input className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What's this scan called?" />
@@ -750,6 +790,78 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
         </div>
       </motion.div>
     </motion.div>
+  );
+}
+
+function AiOrganizePanel({
+  suggestion,
+  loading,
+  onAnalyze,
+  onApply,
+}: {
+  suggestion: MemoryAiSuggestion | null;
+  loading: boolean;
+  onAnalyze: () => void;
+  onApply: (target: "title" | "tags" | "note" | "all") => void;
+}) {
+  return (
+    <div className="rounded-2xl p-3" style={{ background: "#F0E8DC", border: "1px solid rgba(122,158,126,0.16)" }}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="rounded-full flex items-center justify-center" style={{ width: 28, height: 28, background: "#FDFAF6" }}>
+            <Sparkles size={15} color="#7A9E7E" />
+          </span>
+          <div>
+            <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#7A9E7E", margin: 0 }}>AI organize</p>
+            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>Cloud AI suggests, you confirm</p>
+          </div>
+        </div>
+        <button className="rounded-xl px-3 py-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 12, opacity: loading ? 0.65 : 1 }} onClick={onAnalyze} disabled={loading}>
+          {loading ? "Thinking..." : "Analyze"}
+        </button>
+      </div>
+
+      {suggestion && (
+        <div className="mt-3 space-y-2">
+          <div className="rounded-xl p-3" style={{ background: "#FDFAF6" }}>
+            <div className="flex items-center justify-between gap-2">
+              <span style={{ fontSize: 12, color: "#4A3728" }}>{suggestion.kind}</span>
+              <span style={{ fontSize: 11, color: "#8B7355" }}>{suggestion.source === "cloud-ai" ? "Cloud AI" : "Local"} · {Math.round(suggestion.confidence * 100)}%</span>
+            </div>
+            <div className="flex flex-wrap gap-1 mt-2">
+              {suggestion.visualHints.map((hint) => (
+                <span key={hint} className="rounded-full px-2 py-0.5" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 10 }}>
+                  {hint}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <SuggestionRow label="Name" value={suggestion.title} onApply={() => onApply("title")} />
+          <SuggestionRow label="Tags" value={suggestion.tags.join(", ")} onApply={() => onApply("tags")} />
+          <SuggestionRow label="Memory" value={suggestion.note} onApply={() => onApply("note")} />
+          <button className="w-full rounded-xl py-2" style={{ background: "#E1EAD9", color: "#4A3728", fontSize: 12 }} onClick={() => onApply("all")}>
+            Apply all suggestions
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SuggestionRow({ label, value, onApply }: { label: string; value: string; onApply: () => void }) {
+  return (
+    <div className="rounded-xl p-3" style={{ background: "#FDFAF6" }}>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p style={{ margin: 0, color: "#8B7355", fontSize: 11 }}>{label}</p>
+          <p style={{ margin: "2px 0 0", color: "#4A3728", fontSize: 12, lineHeight: 1.45 }}>{value}</p>
+        </div>
+        <button className="rounded-lg px-2 py-1 flex-shrink-0" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 11 }} onClick={onApply}>
+          Use
+        </button>
+      </div>
+    </div>
   );
 }
 
