@@ -35,6 +35,7 @@ export default async function handler(request, response) {
     return response.status(200).json({ suggestion });
   } catch (error) {
     const message = error instanceof Error ? error.message : "AI organizer failed";
+    console.error("[organize-memory]", message);
     return response.status(500).json({ error: message });
   }
 }
@@ -43,6 +44,7 @@ async function requestAiSuggestion(input) {
   const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.AI_MODEL || "gpt-4o-mini";
   const inputMode = getInputMode(baseUrl);
+  const provider = getProvider(baseUrl);
 
   const aiResponse = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
@@ -50,11 +52,11 @@ async function requestAiSuggestion(input) {
       Authorization: `Bearer ${input.apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
+    body: JSON.stringify(removeUndefined({
       model,
       temperature: 0.35,
       max_tokens: 650,
-      response_format: { type: "json_object" },
+      response_format: provider === "dashscope" ? undefined : { type: "json_object" },
       messages: [
         {
           role: "system",
@@ -66,7 +68,7 @@ async function requestAiSuggestion(input) {
           content: inputMode === "vision" ? buildVisionContent(input) : buildTextOnlyPrompt(input),
         },
       ],
-    }),
+    })),
   });
 
   if (!aiResponse.ok) {
@@ -80,7 +82,7 @@ async function requestAiSuggestion(input) {
     throw new Error("AI provider returned an empty response");
   }
 
-  const parsed = JSON.parse(content);
+  const parsed = parseJsonObject(content);
   return normalizeSuggestion(parsed, inputMode);
 }
 
@@ -136,6 +138,32 @@ function getInputMode(baseUrl) {
     return process.env.AI_INPUT_MODE;
   }
   return /deepseek/i.test(baseUrl) ? "text" : "vision";
+}
+
+function getProvider(baseUrl) {
+  if (/dashscope|aliyuncs/i.test(baseUrl)) return "dashscope";
+  if (/deepseek/i.test(baseUrl)) return "deepseek";
+  return "openai-compatible";
+}
+
+function parseJsonObject(content) {
+  const trimmed = content.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1];
+    if (fenced) return JSON.parse(fenced.trim());
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    }
+    throw new Error(`AI provider returned non-JSON content: ${trimmed.slice(0, 160)}`);
+  }
+}
+
+function removeUndefined(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
 }
 
 function normalizeSuggestion(value, inputMode) {
