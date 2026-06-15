@@ -42,6 +42,7 @@ export default async function handler(request, response) {
 async function requestAiSuggestion(input) {
   const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.AI_MODEL || "gpt-4o-mini";
+  const inputMode = getInputMode(baseUrl);
 
   const aiResponse = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
@@ -62,19 +63,7 @@ async function requestAiSuggestion(input) {
         },
         {
           role: "user",
-          content: [
-            {
-              type: "text",
-              text: buildPrompt(input),
-            },
-            {
-              type: "image_url",
-              image_url: {
-                url: input.imageDataUrl,
-                detail: "low",
-              },
-            },
-          ],
+          content: inputMode === "vision" ? buildVisionContent(input) : buildTextOnlyPrompt(input),
         },
       ],
     }),
@@ -92,7 +81,7 @@ async function requestAiSuggestion(input) {
   }
 
   const parsed = JSON.parse(content);
-  return normalizeSuggestion(parsed);
+  return normalizeSuggestion(parsed, inputMode);
 }
 
 function buildPrompt(input) {
@@ -115,14 +104,51 @@ function buildPrompt(input) {
   ].join("\n");
 }
 
-function normalizeSuggestion(value) {
+function buildVisionContent(input) {
+  return [
+    {
+      type: "text",
+      text: buildPrompt(input),
+    },
+    {
+      type: "image_url",
+      image_url: {
+        url: input.imageDataUrl,
+        detail: "low",
+      },
+    },
+  ];
+}
+
+function buildTextOnlyPrompt(input) {
+  return [
+    buildPrompt(input),
+    "",
+    "Important provider note:",
+    "The configured model is text-only here, so do not claim that you saw the image.",
+    "Infer gently from filename, selected date, aspect ratio, and existing user input only.",
+    "Set kind to a cautious value such as memory scan, ticket-like scan, receipt-like scan, or photo-like scan.",
+  ].join("\n");
+}
+
+function getInputMode(baseUrl) {
+  if (process.env.AI_INPUT_MODE === "vision" || process.env.AI_INPUT_MODE === "text") {
+    return process.env.AI_INPUT_MODE;
+  }
+  return /deepseek/i.test(baseUrl) ? "text" : "vision";
+}
+
+function normalizeSuggestion(value, inputMode) {
   return {
     kind: limitText(value?.kind, "memory scan", 40),
     confidence: clamp(Number(value?.confidence) || 0.72, 0, 1),
     title: limitText(value?.title, "New Memory Scan", 80),
     tags: normalizeTags(value?.tags),
     note: limitText(value?.note, "A small memory saved for later.", 260),
-    visualHints: normalizeHints(value?.visualHints),
+    visualHints: [
+      ...normalizeHints(value?.visualHints),
+      inputMode === "text" ? "Text-only AI整理" : "Image analyzed by cloud AI",
+    ].slice(0, 4),
     source: "cloud-ai",
   };
 }
