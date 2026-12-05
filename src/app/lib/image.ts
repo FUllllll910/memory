@@ -172,10 +172,17 @@ function enhanceColorScan(canvas: HTMLCanvasElement) {
   if (!context) return;
 
   const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-  const data = imageData.data;
+  enhanceScanPixels(imageData.data);
+  context.putImageData(imageData, 0, 0);
+  sharpenCanvas(canvas, 0.42);
+}
+
+export function enhanceScanPixels(data: Uint8ClampedArray) {
   const stats = getScanStats(data);
-  const low = stats.p10;
-  const high = Math.max(low + 36, stats.p96);
+  // A uniform paper/photo region is not a black point. Bound the stretch to
+  // preserve its original brightness, especially after a tight manual crop.
+  const low = Math.min(32, stats.p10);
+  const high = Math.max(220, stats.p96);
   const range = high - low;
   const warm = stats.avgB - stats.avgR;
 
@@ -186,7 +193,7 @@ function enhanceColorScan(canvas: HTMLCanvasElement) {
     const luminance = r * 0.299 + g * 0.587 + b * 0.114;
     const normalized = clampNumber((luminance - low) / range, 0, 1);
     const curve = smoothContrast(normalized);
-    const targetLuminance = curve * 255;
+    const targetLuminance = luminance * 0.65 + curve * 255 * 0.35;
     const gain = targetLuminance / Math.max(1, luminance);
 
     r = clampNumber(r * gain + warm * 0.035, 0, 255);
@@ -200,8 +207,6 @@ function enhanceColorScan(canvas: HTMLCanvasElement) {
     data[index + 2] = clampNumber(gray + (b - gray) * saturation, 0, 255);
   }
 
-  context.putImageData(imageData, 0, 0);
-  sharpenCanvas(canvas, 0.42);
 }
 
 function getScanStats(data: Uint8ClampedArray) {

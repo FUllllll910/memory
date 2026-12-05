@@ -1,4 +1,7 @@
+import { getAiRequestConfig, type AiSettings } from "./aiSettings";
+
 export interface MemoryAiSuggestion {
+  warning?: string;
   kind: string;
   confidence: number;
   title: string;
@@ -26,38 +29,62 @@ const KIND_RULES = [
   { kind: "memory card", tags: ["memory", "keepsake"], patterns: [/card/i, /postcard/i, /note/i] },
 ];
 
-export async function suggestMemoryMetadata(input: MemoryAiInput): Promise<MemoryAiSuggestion> {
-  if (input.imageDataUrl) {
-    try {
-      return await requestCloudSuggestion(input);
-    } catch {
-      // Keep the capture flow usable even when the AI backend is not configured yet.
-    }
+export async function suggestMemoryMetadata(input: MemoryAiInput, settings: AiSettings, signal?: AbortSignal): Promise<MemoryAiSuggestion> {
+  if (settings.mode === 'off') throw new Error('AI 已关闭，可以继续手动编辑。');
+  try {
+    const ai = getAiRequestConfig(settings);
+    const imageDataUrl = input.imageDataUrl ? await shrinkImageDataUrl(input.imageDataUrl) : '';
+    const payload = await requestAi({ ...input, imageDataUrl, ai }, signal);
+    if (!payload.suggestion || !Array.isArray(payload.suggestion.tags)) throw new Error('AI 返回格式不完整，请重试。');
+    return payload.suggestion;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { ...createLocalSuggestion(input), warning: `${error instanceof Error ? error.message : 'AI 请求失败。'} 当前显示本地规则建议，可重试或手动编辑。` };
   }
-
-  return createLocalSuggestion(input);
 }
 
-async function requestCloudSuggestion(input: MemoryAiInput): Promise<MemoryAiSuggestion> {
-  const imageDataUrl = input.imageDataUrl ? await shrinkImageDataUrl(input.imageDataUrl) : "";
-  const response = await fetch("/api/organize-memory", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...input,
-      imageDataUrl,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error("Cloud AI organizer failed");
+async function requestAi(body: Record<string, unknown>, signal?: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) controller.abort();
+  const timer = window.setTimeout(abort, 35000);
+  try {
+    const response = await fetch('/api/organize-memory', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(payload?.error || `AI 服务暂不可用（${response.status}），请稍后重试。`);
+    if (!payload) throw new Error('AI 服务返回格式异常，请重试。');
+    return payload;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('AI 请求已取消或超时，请重试。');
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
+}
 
-  const payload = await response.json();
-  if (!payload?.suggestion) {
-    throw new Error("Cloud AI organizer returned no suggestion");
-  }
-  return payload.suggestion;
+export async function testAiConnection(settings: AiSettings, signal?: AbortSignal) {
+  const ai = getAiRequestConfig(settings);
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  const testCode = String(100000 + values[0] % 900000);
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 120;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('无法生成测试图。');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, 320, 120);
+  context.fillStyle = '#111111';
+  context.font = 'bold 52px sans-serif';
+  context.textAlign = 'center';
+  context.fillText(testCode, 160, 78);
+  const payload = await requestAi({ action: 'test', ai, testCode, imageDataUrl: canvas.toDataURL('image/png') }, signal);
+  if (!payload.visionVerified) throw new Error('模型未通过图片识别测试，请选择支持图片输入的模型。');
 }
 
 function createLocalSuggestion(input: MemoryAiInput): MemoryAiSuggestion {
