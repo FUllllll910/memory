@@ -63,10 +63,10 @@ export function AiSettingsModal({ settings, onSave, onClose }: Props) {
         <div className="settings-body">
           <label className="settings-field">使用方式
             <select value={draft.mode} onChange={(event) => change({ mode: event.target.value as AiSettings['mode'] })}>
-              <option value="default">网站默认服务</option><option value="custom">使用我的 API Key</option><option value="off">关闭 AI</option>
+              <option value="default">网站默认服务</option><option value="custom">使用我的接口密钥</option><option value="off">关闭 AI</option>
             </select>
           </label>
-          {draft.mode === 'default' && <p className="settings-note">点击 Analyze 时使用网站配置的模型。服务不可用时会显示原因，并提供标注为 Local 的本地规则建议。</p>}
+          {draft.mode === 'default' && <p className="settings-note">点击「识别并推荐」 时使用网站配置的模型。服务不可用时会显示原因，并提供标注为「本地建议」 的本地规则建议。</p>}
           {draft.mode === 'off' && <p className="settings-note">关闭后，可手动填写标题、标签和回忆。</p>}
           {draft.mode === 'custom' && <>
             <label className="settings-field">服务商与区域
@@ -82,14 +82,14 @@ export function AiSettingsModal({ settings, onSave, onClose }: Props) {
               <datalist id="vision-models">{AI_PROVIDERS[draft.provider].models.map((model) => <option key={model} value={model} />)}</datalist>
             </label>
             <p className="settings-note">模型需要支持图片输入。API Key 的区域与所选服务商区域须一致。</p>
-            <label className="settings-field">API Key
+            <label className="settings-field">接口密钥（API Key）
               <div className="key-input"><input type={visible ? 'text' : 'password'} value={draft.apiKey} autoComplete="off" spellCheck={false} maxLength={1024}
                 placeholder="仅本次会话使用" onChange={(event) => change({ apiKey: event.target.value })} />
                 <button type="button" className="icon-button" aria-label={visible ? '隐藏密钥' : '显示密钥'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
             </label>
             <button className="text-button" onClick={() => { change({ apiKey: '' }); onSave({ ...draft, apiKey: '' }); }}>清除已保存的会话密钥</button>
-            <p className="settings-note">密钥仅保留在当前页面内存中，刷新即清除。点击 Analyze 时，扫描图和密钥经本站后端发送至所选服务商。测试连接会发送一张生成的测试图，可能产生少量调用费用。</p>
+            <p className="settings-note">密钥仅保留在当前页面内存中，刷新即清除。点击「识别并推荐」 时，扫描图和密钥经本站后端发送至所选服务商。测试识别会发送一张生成的测试图，可能产生少量调用费用。</p>
           </>}
           {status && <p className="settings-status" role="status">{status}</p>}
         </div>

@@ -1,9 +1,10 @@
+import { JOURNAL_STICKERS, FLOWER_NAMES } from "../lib/stickers";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { decorationSize } from "../lib/decorations";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Camera, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Sparkles, Type, Undo2, Upload, X } from "lucide-react";
+import { Camera, Check, Eraser, Minus, Pencil, Plus, RotateCcw, NotebookPen, Type, Undo2, Upload, X } from "lucide-react";
 import { FlowerSVG } from "./FlowerSVG";
 import { createId } from "../lib/id";
 import type { AiSettings } from "../lib/aiSettings";
@@ -26,12 +27,11 @@ type DecorationGesture = { id: string; mode: "drag" | "resize" | "rotate"; start
 type EditSnapshot = { decorations: TicketDecoration[]; doodleUrl?: string; tags: string[] };
 type CropGesture = { mode: "move" | "resize"; startX: number; startY: number; startBox: CropBox } | null;
 
-const DEFAULT_STICKERS = ["\u{1F33C}", "\u{1F337}", "\u{1F33F}", "\u{1F331}", "\u{1F342}", "\u2728", "\u2B50", "\u{1F39F}\uFE0F", "\u{1F4CC}", "\u{1F380}", "\u{1F4F7}"];
 const BRUSHES: { id: BrushType; name: string }[] = [
-  { id: "pencil", name: "Pencil" },
-  { id: "marker", name: "Marker" },
-  { id: "watercolor", name: "Watercolor" },
-  { id: "highlighter", name: "Highlighter" },
+  { id: "pencil", name: "铅笔" },
+  { id: "marker", name: "马克笔" },
+  { id: "watercolor", name: "水彩" },
+  { id: "highlighter", name: "荧光笔" },
 ];
 const BRUSH_COLORS = ["#D4A5A5", "#7A9E7E", "#B8A9C9", "#F5D37A", "#C9A882", "#A8C5A0", "#E8B4B8", "#4A3728", "#8B7355"];
 
@@ -94,7 +94,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
     if (!cameraOpen || !videoRef.current || !cameraStreamRef.current) return;
     videoRef.current.srcObject = cameraStreamRef.current;
     videoRef.current.play().catch(() => {
-      setError("Camera preview is blocked in this browser. Please use the photo picker below.");
+      setError("浏览器暂时无法预览相机，请从相册选取图片。");
       stopInlineCamera();
     });
   }, [cameraOpen]);
@@ -117,7 +117,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
       setTitle((current) => current || titleFromFileName(prepared.name));
       setStep("review");
     } catch (caught) {
-      setError(readErrorMessage(caught, "Unable to create a scan from this image. Please try another photo."));
+      setError(readErrorMessage(caught, "这张图片暂时无法处理，请换一张试试。"));
     } finally {
       setProcessing(false);
     }
@@ -144,7 +144,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
       setCameraOpen(true);
       setCameraReady(false);
     } catch {
-      setError("Camera preview is unavailable here. You can still import or take a photo with the system picker.");
+      setError("当前无法预览相机，仍可通过系统相册导入或拍摄照片。");
     } finally {
       setProcessing(false);
     }
@@ -165,17 +165,17 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
     if (!frame) return;
     setProcessing(true);
     try {
-      const prepared = cropCanvasByBox(frame, cropBox, `Camera Scan ${new Date().toISOString().slice(0, 10)}`);
+      const prepared = cropCanvasByBox(frame, cropBox, `镜头里的片刻 ${new Date().toISOString().slice(0, 10)}`);
       setPendingScan(null);
       setSourcePreviewUrl(undefined);
       setPreviewUrl(prepared.dataUrl);
       setPreviewAspect(null);
       setImageName(prepared.name);
-      setTitle((current) => current || "Camera Scan");
+      setTitle((current) => current || "镜头里的片刻");
       setStep("preview");
       stopInlineCamera();
     } catch (caught) {
-      setError(readErrorMessage(caught, "Unable to create a scan from the camera. Please try again."));
+      setError(readErrorMessage(caught, "拍摄未能完成，请再试一次。"));
     } finally {
       setProcessing(false);
     }
@@ -216,7 +216,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
       setPreviewAspect(null);
       setStep("preview");
     } catch (caught) {
-      setError(readErrorMessage(caught, "Unable to crop this scan. Please adjust the green frame and try again."));
+      setError(readErrorMessage(caught, "裁剪未能完成，请调整绿色边框后重试。"));
     } finally {
       setProcessing(false);
     }
@@ -256,7 +256,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
   const handleConfirm = () => {
     const doodleUrl = canvasRef.current ? canvasRef.current.toDataURL("image/png") : undefined;
     onConfirm({
-      title: title.trim() || "Untitled Scan",
+      title: title.trim() || "未命名的记忆",
       date,
       note: note.trim() || undefined,
       imageUrl: previewUrl || undefined,
@@ -288,7 +288,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
         }, aiSettings, controller.signal);
       if (!controller.signal.aborted) setAiSuggestion(suggestion);
     } catch (caught) {
-      if (!controller.signal.aborted) setError(readErrorMessage(caught, "AI suggestions are unavailable. You can still edit this scan manually."));
+      if (!controller.signal.aborted) setError(readErrorMessage(caught, "智能整理暂不可用，你仍可以亲手写下这段回忆。"));
     } finally {
       if (!controller.signal.aborted) setAiLoading(false);
     }
@@ -473,8 +473,8 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
         </div>
 
         <div className="flex items-center justify-between px-6 py-3">
-          <h3 style={{ fontFamily: "'Caveat', cursive", fontSize: 22, color: "#4A3728", margin: 0 }}>
-            {step === "scan" ? "Scan a Ticket" : step === "review" ? "Extract Scan" : "Preview Scan"}
+          <h3 style={{ fontFamily: "var(--serif)", fontSize: 22, color: "#4A3728", margin: 0 }}>
+            {step === "scan" ? "收录一段时光" : step === "review" ? "裁下这一刻" : "为回忆写一页"}
           </h3>
           <button aria-label="关闭扫描" onClick={closeModal} className="rounded-full p-1.5" style={{ background: "#EDE6DB" }}>
             <X size={16} color="#4A3728" />
@@ -486,7 +486,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
             {step === "scan" && (
               <motion.div key="scan" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3">
                 <p style={{ fontSize: 13, color: "#8B7355", fontFamily: "'Noto Sans SC', sans-serif", lineHeight: 1.6 }}>
-                  Use the camera or a photo to create a clean scan of a ticket, receipt, instant photo, or travel pass.
+                  一张票根，一封来信，一张微微泛黄的照片。把值得留下的，轻轻收好。
                 </p>
 
                 {error && <p style={{ fontSize: 12, color: "#D4604A", fontFamily: "'Noto Sans SC', sans-serif" }}>{error}</p>}
@@ -520,11 +520,11 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     </div>
                     <div className="flex gap-2 p-3">
                       <button className="flex-1 rounded-xl py-2" style={{ background: "#F0E8DC", color: "#8B7355", fontSize: 13 }} onClick={stopInlineCamera}>
-                        Cancel
+                        取消
                       </button>
                       <button className="flex-1 rounded-xl py-2 flex items-center justify-center gap-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 13 }} onClick={captureInlineCamera} disabled={!cameraReady || processing}>
                         <Camera size={15} />
-                        Capture scan
+                        拍下这一刻
                       </button>
                     </div>
                   </div>
@@ -541,9 +541,9 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                       <Camera size={22} color="#FDFAF6" />
                     </div>
                     <div className="text-left">
-                      <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#4A3728", margin: 0 }}>Scan with Camera</p>
+                      <p style={{ fontFamily: "var(--serif)", fontSize: 16, color: "#4A3728", margin: 0 }}>用镜头留住</p>
                       <p style={{ fontSize: 12, color: "#8B7355", margin: 0, fontFamily: "'Noto Sans SC', sans-serif" }}>
-                        {processing ? "Opening camera..." : "Adjust the green frame to crop"}
+                        {processing ? "正在打开相机…" : "移动绿色边框，留下想珍藏的部分"}
                       </p>
                     </div>
                   </motion.button>
@@ -561,8 +561,8 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     <Upload size={22} color="#FDFAF6" />
                   </div>
                   <div className="text-left">
-                    <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#4A3728", margin: 0 }}>Import Photo as Scan</p>
-                    <p style={{ fontSize: 12, color: "#8B7355", margin: 0, fontFamily: "'Noto Sans SC', sans-serif" }}>Saved as a scanned memory</p>
+                    <p style={{ fontFamily: "var(--serif)", fontSize: 16, color: "#4A3728", margin: 0 }}>从相册拾取</p>
+                    <p style={{ fontSize: 12, color: "#8B7355", margin: 0, fontFamily: "'Noto Sans SC', sans-serif" }}>选一张照片，安放一段记忆</p>
                   </div>
                 </motion.button>
 
@@ -573,9 +573,9 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                 <div className="rounded-2xl p-4 flex items-center gap-4" style={{ background: "#F0E8DC" }}>
                   <FlowerSVG type={flowerTraits.flowerType} color={flowerTraits.flowerColor} size={50} rotation={0} />
                   <div>
-                    <p style={{ fontFamily: "'Caveat', cursive", fontSize: 15, color: "#7A9E7E", margin: 0 }}>You'll grow a...</p>
+                    <p style={{ fontFamily: "var(--serif)", fontSize: 15, color: "#7A9E7E", margin: 0 }}>这段回忆，将开成一朵花</p>
                     <p style={{ fontSize: 12, color: "#8B7355", margin: "2px 0 0", fontFamily: "'Noto Sans SC', sans-serif" }}>
-                      Random {flowerTraits.flowerType} - surprise loot box
+                      {FLOWER_NAMES[flowerTraits.flowerType] || "小花"} · 把日子种成喜欢的模样
                     </p>
                   </div>
                 </div>
@@ -593,12 +593,12 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     setCropGesture(null);
                   }}
                 >
-                  <img src={pendingScan?.dataUrl} alt="manual crop scan frame" className="absolute inset-0 w-full h-full object-fill" />
+                  <img src={pendingScan?.dataUrl} alt="待裁剪的图片" className="absolute inset-0 w-full h-full object-fill" />
                   <CropBoxOverlay box={cropBox} onPointerDown={beginCropGesture} />
                 </div>
                 <div className="flex gap-3">
                   <button className="flex-1 rounded-xl py-3" style={{ background: "#EDE6DB", color: "#8B7355", fontFamily: "'Noto Sans SC', sans-serif", fontSize: 14 }} onClick={resetScan}>
-                    Re-scan
+                    重新选取
                   </button>
                   <motion.button
                     className="flex-1 rounded-xl py-3 flex items-center justify-center gap-2"
@@ -609,7 +609,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     disabled={!pendingScan}
                   >
                     <Check size={16} />
-                    Extract scan
+                    确认裁剪
                   </motion.button>
                 </div>
               </motion.div>
@@ -620,7 +620,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                 <div className="scan-image-area">
                 {sourcePreviewUrl && (
                   <div className="rounded-2xl overflow-hidden" style={{ background: "#F0E8DC", border: "1px solid rgba(122,158,126,0.22)" }}>
-                    <img src={sourcePreviewUrl} alt="detected ticket edge" className="w-full object-contain" style={{ maxHeight: 150 }} />
+                    <img src={sourcePreviewUrl} alt="识别到的票根边缘" className="w-full object-contain" style={{ maxHeight: 150 }} />
                   </div>
                 )}
                 <div
@@ -637,7 +637,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                   {previewUrl ? (
                     <img
                       src={previewUrl}
-                      alt="ticket scan"
+                      alt="记忆扫描图"
                       className="w-full h-full object-contain"
                       onLoad={(event) => {
                         const image = event.currentTarget;
@@ -647,7 +647,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                   ) : (
                     <div className="text-center py-8">
                       <div style={{ fontSize: 48 }}>🎟️</div>
-                      <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#8B7355", marginTop: 8 }}>{title}</p>
+                      <p style={{ fontFamily: "var(--serif)", fontSize: 16, color: "#8B7355", marginTop: 8 }}>{title}</p>
                     </div>
                   )}
                   <canvas
@@ -709,7 +709,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                               removeDecoration(decoration.id);
                             }}
                           >
-                            x
+                            ×
                           </span>
                           <span
                             style={stickerResizeHandleStyle}
@@ -742,7 +742,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     <div className="flex-1">
                       <EditorTabs activeTool={activeTool} onChange={setActiveTool} />
                     </div>
-                    <button className="rounded-lg flex items-center justify-center" style={{ width: 36, background: history.length ? "#EDE6DB" : "rgba(237,230,219,0.45)" }} onClick={undo} disabled={!history.length} title="Undo">
+                    <button className="rounded-lg flex items-center justify-center" style={{ width: 36, background: history.length ? "#EDE6DB" : "rgba(237,230,219,0.45)" }} onClick={undo} disabled={!history.length} title="撤销">
                       <Undo2 size={15} color={history.length ? "#4A3728" : "#C9B89A"} />
                     </button>
                   </div>
@@ -756,9 +756,9 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                             <img src={sticker.imageUrl} alt={sticker.name} className="w-full h-full object-contain p-1" />
                           </ToolButton>
                         ))}
-                        {DEFAULT_STICKERS.map((emoji) => (
-                          <ToolButton key={emoji} onClick={() => addDecoration({ type: "sticker", label: emoji, emoji })}>
-                            {emoji}
+                        {JOURNAL_STICKERS.map((material) => (
+                          <ToolButton key={material.id} onClick={() => addDecoration({ type: "sticker", label: material.name, imageUrl: material.imageUrl })}>
+                            <img src={material.imageUrl} alt={material.name} className="w-full h-full object-contain" />
                           </ToolButton>
                         ))}
                       </div>
@@ -776,23 +776,23 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
 
 
                 <div>
-                  <label htmlFor="scan-name" style={labelStyle}>Scan Name</label>
-                  <input id="scan-name" className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What's this scan called?" />
+                  <label htmlFor="scan-name" style={labelStyle}>给这一刻起个名字</label>
+                  <input id="scan-name" className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：晚风里的那场演出" />
                 </div>
 
                 <div>
-                  <label htmlFor="scan-date" style={labelStyle}>Date</label>
+                  <label htmlFor="scan-date" style={labelStyle}>发生的日子</label>
                   <input className="w-full rounded-xl px-4 py-2.5 outline-none" id="scan-date" style={fieldStyle} type="date" value={date} onChange={(event) => setDate(event.target.value)} />
                 </div>
 
                 <div>
-                  <label htmlFor="scan-note" style={labelStyle}>Add a note (optional)</label>
-                  <textarea id="scan-note" className="w-full rounded-xl px-4 py-2.5 outline-none resize-none" style={{ ...fieldStyle, minHeight: 72 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What happened that day?..." />
+                  <label htmlFor="scan-note" style={labelStyle}>写几句心情（选填）</label>
+                  <textarea id="scan-note" className="w-full rounded-xl px-4 py-2.5 outline-none resize-none" style={{ ...fieldStyle, minHeight: 72 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="那一天，有什么让你舍不得忘记？" />
                 </div>
 
                 <div className="flex gap-3">
                   <button className="flex-1 rounded-xl py-3" style={{ background: "#EDE6DB", color: "#8B7355", fontFamily: "'Noto Sans SC', sans-serif", fontSize: 14 }} onClick={resetScan}>
-                    Re-scan
+                    重新选取
                   </button>
                   <motion.button
                     className="flex-1 rounded-xl py-3 flex items-center justify-center gap-2"
@@ -802,7 +802,7 @@ export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConf
                     onClick={handleConfirm}
                   >
                     <Check size={16} />
-                    Plant this flower
+                    种进花园
                   </motion.button>
                 </div>
                 </div>
@@ -831,15 +831,15 @@ function AiOrganizePanel({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="rounded-full flex items-center justify-center" style={{ width: 28, height: 28, background: "#FDFAF6" }}>
-            <Sparkles size={15} color="#7A9E7E" />
+            <NotebookPen size={15} color="#7A9E7E" />
           </span>
           <div>
-            <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#7A9E7E", margin: 0 }}>AI organize</p>
+            <p style={{ fontFamily: "var(--serif)", fontSize: 16, color: "#7A9E7E", margin: 0 }}>灵感整理</p>
             <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>点击后发送扫描图，建议由你确认</p>
           </div>
         </div>
         <button className="rounded-xl px-3 py-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 12, opacity: loading ? 0.65 : 1 }} onClick={onAnalyze} disabled={loading}>
-          {loading ? "Thinking..." : "Analyze"}
+          {loading ? "正在整理…" : "识别并推荐"}
         </button>
       </div>
 
@@ -849,7 +849,7 @@ function AiOrganizePanel({
           <div className="rounded-xl p-3" style={{ background: "#FDFAF6" }}>
             <div className="flex items-center justify-between gap-2">
               <span style={{ fontSize: 12, color: "#4A3728" }}>{suggestion.kind}</span>
-              <span style={{ fontSize: 11, color: "#8B7355" }}>{suggestion.source === "cloud-ai" ? "Cloud AI" : "Local"} · {Math.round(suggestion.confidence * 100)}%</span>
+              <span style={{ fontSize: 11, color: "#8B7355" }}>{suggestion.source === "cloud-ai" ? "云端识别" : "本地建议"} · {Math.round(suggestion.confidence * 100)}%</span>
             </div>
             <div className="flex flex-wrap gap-1 mt-2">
               {suggestion.visualHints.map((hint) => (
@@ -860,11 +860,11 @@ function AiOrganizePanel({
             </div>
           </div>
 
-          <SuggestionRow label="Name" value={suggestion.title} onApply={() => onApply("title")} />
-          <SuggestionRow label="Tags" value={suggestion.tags.join(", ")} onApply={() => onApply("tags")} />
-          <SuggestionRow label="Memory" value={suggestion.note} onApply={() => onApply("note")} />
+          <SuggestionRow label="标题" value={suggestion.title} onApply={() => onApply("title")} />
+          <SuggestionRow label="标签" value={suggestion.tags.join(", ")} onApply={() => onApply("tags")} />
+          <SuggestionRow label="回忆" value={suggestion.note} onApply={() => onApply("note")} />
           <button className="w-full rounded-xl py-2" style={{ background: "#E1EAD9", color: "#4A3728", fontSize: 12 }} onClick={() => onApply("all")}>
-            Apply all suggestions
+            采纳全部建议
           </button>
         </div>
       )}
@@ -881,7 +881,7 @@ function SuggestionRow({ label, value, onApply }: { label: string; value: string
           <p style={{ margin: "2px 0 0", color: "#4A3728", fontSize: 12, lineHeight: 1.45 }}>{value}</p>
         </div>
         <button className="rounded-lg px-2 py-1 flex-shrink-0" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 11 }} onClick={onApply}>
-          Use
+          采纳
         </button>
       </div>
     </div>
@@ -962,10 +962,10 @@ function readErrorMessage(error: unknown, fallback: string) {
 
 function EditorTabs({ activeTool, onChange }: { activeTool: EditorTool; onChange: (tool: EditorTool) => void }) {
   const tools: { id: EditorTool; label: string; icon: React.ReactNode }[] = [
-    { id: "brush", label: "Brush", icon: <Pencil size={13} /> },
-    { id: "eraser", label: "Eraser", icon: <Eraser size={13} /> },
-    { id: "sticker", label: "Sticker", icon: <RotateCcw size={13} /> },
-    { id: "tag", label: "Tags", icon: <Type size={13} /> },
+    { id: "brush", label: "画笔", icon: <Pencil size={13} /> },
+    { id: "eraser", label: "橡皮", icon: <Eraser size={13} /> },
+    { id: "sticker", label: "贴纸", icon: <RotateCcw size={13} /> },
+    { id: "tag", label: "标签", icon: <Type size={13} /> },
   ];
 
   return (
@@ -1003,8 +1003,8 @@ function BrushEditor({
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between mb-2">
-        <p style={{ fontFamily: "'Caveat', cursive", fontSize: 13, color: "#8B7355", margin: 0 }}>Brush</p>
-        <span style={{ fontSize: 11, color: "#8B7355" }}>{brushSize}px</span>
+        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>画笔</p>
+        <span style={{ fontSize: 11, color: "#8B7355" }}>{brushSize} 像素</span>
       </div>
       <div className="rounded-lg flex items-center justify-center mb-2" style={{ height: 34, background: "#FDFAF6" }}>
         <div style={{ width: 96, height: Math.max(2, brushType === "marker" ? brushSize + 2 : brushSize), borderRadius: 999, background: brushColor, opacity: brushType === "watercolor" ? 0.45 : brushType === "highlighter" ? 0.55 : 1 }} />
@@ -1031,19 +1031,19 @@ function EraserEditor({ eraserMode, eraserSize, onMode, onSize, onClear }: { era
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between mb-2">
-        <p style={{ fontFamily: "'Caveat', cursive", fontSize: 13, color: "#8B7355", margin: 0 }}>Eraser</p>
-        <span style={{ fontSize: 11, color: "#8B7355" }}>{eraserSize}px</span>
+        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>橡皮</p>
+        <span style={{ fontSize: 11, color: "#8B7355" }}>{eraserSize} 像素</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5 mb-2">
         {(["pixel", "object"] as EraserMode[]).map((mode) => (
           <button key={mode} className="rounded-lg py-1.5" style={{ background: eraserMode === mode ? "#7A9E7E" : "#FDFAF6", color: eraserMode === mode ? "#FDFAF6" : "#4A3728", fontSize: 11 }} onClick={() => onMode(mode)}>
-            {mode === "pixel" ? "Pixel eraser" : "Object eraser"}
+            {mode === "pixel" ? "擦除笔迹" : "移除整件"}
           </button>
         ))}
       </div>
       <SliderRow value={eraserSize} min={6} max={48} onChange={onSize}>
         <button className="rounded-lg px-3 py-1.5" style={{ background: "#FDFAF6", color: "#8B7355", fontSize: 11 }} onClick={onClear}>
-          Clear brush layer
+          清空手绘笔迹
         </button>
       </SliderRow>
     </div>
@@ -1054,12 +1054,12 @@ function StickerAdjuster({ decoration, onRemove }: { decoration: TicketDecoratio
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between">
-        <span style={{ fontFamily: "'Caveat', cursive", fontSize: 13, color: "#8B7355" }}>Sticker</span>
+        <span style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355" }}>贴纸</span>
         <button className="rounded-lg px-2 py-1" style={{ background: "rgba(212,96,74,0.12)", color: "#D4604A", fontSize: 11 }} onClick={onRemove}>
-          Remove
+          移除
         </button>
       </div>
-      <p style={{ margin: "6px 0 0", color: "#8B7355", fontSize: 11 }}>Drag the sticker to move it. Pull the lower-right dot to resize, or the upper-right dot to rotate.</p>
+      <p style={{ margin: "6px 0 0", color: "#8B7355", fontSize: 11 }}>拖动贴纸调整位置；拖动右下角圆点缩放，右上角圆点旋转。</p>
     </div>
   );
 }
@@ -1079,16 +1079,16 @@ function TagEditor({ tags, draft, onDraft, onAdd, onRemove }: { tags: string[]; 
               onAdd();
             }
           }}
-          placeholder="Type one tag"
+          placeholder="写一个标签"
         />
         <button className="rounded-lg px-3" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 12 }} onClick={onAdd}>
-          Add
+          添加
         </button>
       </div>
       <div className="flex flex-wrap gap-1">
         {tags.map((tag) => (
           <button key={tag} className="rounded-full px-2 py-0.5" style={{ background: "#FDFAF6", color: "#8B7355", fontSize: 11 }} onClick={() => onRemove(tag)}>
-            {tag} x
+            {tag} ×
           </button>
         ))}
       </div>
@@ -1190,7 +1190,7 @@ const labelStyle = {
 };
 
 const fieldStyle: React.CSSProperties = {
-  fontFamily: "'Caveat', cursive",
+  fontFamily: "var(--serif)",
   fontSize: 16,
   color: "#4A3728",
   background: "#EDE6DB",
