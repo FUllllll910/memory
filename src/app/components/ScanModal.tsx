@@ -1,15 +1,20 @@
+import { useElementWidth } from "../hooks/useElementWidth";
+import { decorationSize } from "../lib/decorations";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Camera, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Sparkles, Type, Undo2, Upload, X } from "lucide-react";
 import { FlowerSVG } from "./FlowerSVG";
 import { createId } from "../lib/id";
+import type { AiSettings } from "../lib/aiSettings";
 import { suggestMemoryMetadata, type MemoryAiSuggestion } from "../lib/aiOrganizer";
 import { cropCanvasByBox, cropDataUrlByBox, prepareManualCropImage, titleFromFileName, type CropBox } from "../lib/image";
 import { createEmptyTicketDraft, type TicketDraft } from "../lib/ticketDraft";
 import type { BrushType, TicketDecoration, ToolboxState } from "../types";
 
 interface ScanModalProps {
+  aiSettings: AiSettings;
+  onOpenSettings: () => void;
   toolbox: ToolboxState;
   onClose: () => void;
   onConfirm: (ticket: TicketDraft) => void;
@@ -30,7 +35,7 @@ const BRUSHES: { id: BrushType; name: string }[] = [
 ];
 const BRUSH_COLORS = ["#D4A5A5", "#7A9E7E", "#B8A9C9", "#F5D37A", "#C9A882", "#A8C5A0", "#E8B4B8", "#4A3728", "#8B7355"];
 
-export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
+export function ScanModal({ aiSettings, onOpenSettings, toolbox, onClose, onConfirm }: ScanModalProps) {
   const [step, setStep] = useState<"scan" | "review" | "preview">("scan");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingScan, setPendingScan] = useState<{ dataUrl: string; previewDataUrl?: string; name: string } | null>(null);
@@ -54,6 +59,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [lastPos, setLastPos] = useState({ x: 0, y: 0 });
   const [processing, setProcessing] = useState(false);
+  const aiController = useRef<AbortController | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<MemoryAiSuggestion | null>(null);
   const [error, setError] = useState("");
@@ -66,7 +72,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   const [cropBox, setCropBox] = useState<CropBox>({ x: 0.18, y: 0.22, width: 0.64, height: 0.46 });
   const [cropGesture, setCropGesture] = useState<CropGesture>(null);
   const [flowerTraits] = useState(() => createEmptyTicketDraft());
-  const stageRef = useRef<HTMLDivElement>(null);
+  const { ref: stageRef, setElement: setStageElement, width: stageWidth } = useElementWidth();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -78,8 +84,11 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   useEffect(() => () => stopInlineCamera(), []);
 
   useEffect(() => {
+    aiController.current?.abort();
+    setAiLoading(false);
     setAiSuggestion(null);
-  }, [previewUrl]);
+    return () => aiController.current?.abort();
+  }, [previewUrl, aiSettings]);
 
   useEffect(() => {
     if (!cameraOpen || !videoRef.current || !cameraStreamRef.current) return;
@@ -262,11 +271,13 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   };
 
   const handleAiOrganize = async () => {
+    aiController.current?.abort();
+    const controller = new AbortController();
+    aiController.current = controller;
     setAiLoading(true);
     setError("");
     try {
-      setAiSuggestion(
-        await suggestMemoryMetadata({
+      const suggestion = await suggestMemoryMetadata({
           imageDataUrl: previewUrl || undefined,
           imageName,
           date,
@@ -274,12 +285,12 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
           existingTitle: title,
           existingNote: note,
           existingTags: tags,
-        }),
-      );
+        }, aiSettings, controller.signal);
+      if (!controller.signal.aborted) setAiSuggestion(suggestion);
     } catch (caught) {
-      setError(readErrorMessage(caught, "AI suggestions are unavailable. You can still edit this scan manually."));
+      if (!controller.signal.aborted) setError(readErrorMessage(caught, "AI suggestions are unavailable. You can still edit this scan manually."));
     } finally {
-      setAiLoading(false);
+      if (!controller.signal.aborted) setAiLoading(false);
     }
   };
 
@@ -326,7 +337,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
   const addDecoration = (item: Pick<TicketDecoration, "type" | "label" | "imageUrl" | "emoji">) => {
     pushHistory();
     const id = createId("decoration");
-    setDecorations((current) => [...current, { ...item, id, x: 50, y: 50, size: 38, rotation: Math.floor(Math.random() * 20) - 10 }]);
+    setDecorations((current) => [...current, { ...item, id, x: 50, y: 50, size: 38, sizePercent: stageWidth ? 3800 / stageWidth : undefined, rotation: Math.floor(Math.random() * 20) - 10 }]);
     setSelectedDecorationId(id);
     setActiveTool("sticker");
   };
@@ -379,7 +390,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
     if (!rect) return;
     const centerX = rect.left + (decoration.x / 100) * rect.width;
     const centerY = rect.top + (decoration.y / 100) * rect.height;
-    setDecorationGesture({ id: decoration.id, mode, startX: event.clientX, startY: event.clientY, startSize: decoration.size, startRotation: decoration.rotation, centerX, centerY });
+    setDecorationGesture({ id: decoration.id, mode, startX: event.clientX, startY: event.clientY, startSize: decorationSize(decoration, stageWidth), startRotation: decoration.rotation, centerX, centerY });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -394,7 +405,8 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
     if (decorationGesture.mode === "resize") {
       const startDistance = distance({ x: decorationGesture.startX, y: decorationGesture.startY }, { x: decorationGesture.centerX, y: decorationGesture.centerY }) || 1;
       const nextDistance = distance({ x: event.clientX, y: event.clientY }, { x: decorationGesture.centerX, y: decorationGesture.centerY });
-      updateDecoration(decorationGesture.id, { size: clamp(decorationGesture.startSize * (nextDistance / startDistance), 20, 112) });
+      const size = clamp(decorationGesture.startSize * (nextDistance / startDistance), 20, Math.max(112, stageWidth * 0.7));
+      updateDecoration(decorationGesture.id, { size, sizePercent: stageWidth ? size / stageWidth * 100 : undefined });
       return;
     }
 
@@ -438,7 +450,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-end justify-center"
+      className="editor-overlay scan-overlay fixed inset-0 z-50 flex items-end justify-center"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -448,8 +460,9 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
       }}
     >
       <motion.div
-        className="w-full rounded-t-3xl overflow-hidden"
-        style={{ maxWidth: 480, background: "#FDFAF6", maxHeight: "85vh" }}
+        className="scan-panel w-full rounded-t-3xl overflow-hidden"
+        role="dialog" aria-modal="true" aria-label="扫描记忆"
+        style={{ background: "#FDFAF6" }}
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
@@ -463,12 +476,12 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
           <h3 style={{ fontFamily: "'Caveat', cursive", fontSize: 22, color: "#4A3728", margin: 0 }}>
             {step === "scan" ? "Scan a Ticket" : step === "review" ? "Extract Scan" : "Preview Scan"}
           </h3>
-          <button onClick={closeModal} className="rounded-full p-1.5" style={{ background: "#EDE6DB" }}>
+          <button aria-label="关闭扫描" onClick={closeModal} className="rounded-full p-1.5" style={{ background: "#EDE6DB" }}>
             <X size={16} color="#4A3728" />
           </button>
         </div>
 
-        <div className="px-6 pb-8 overflow-y-auto" style={{ maxHeight: "calc(85vh - 80px)", scrollbarWidth: "none" }}>
+        <div className="scan-body px-6 pb-8 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
           <AnimatePresence mode="wait">
             {step === "scan" && (
               <motion.div key="scan" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-3">
@@ -530,7 +543,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                     <div className="text-left">
                       <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#4A3728", margin: 0 }}>Scan with Camera</p>
                       <p style={{ fontSize: 12, color: "#8B7355", margin: 0, fontFamily: "'Noto Sans SC', sans-serif" }}>
-                        {processing ? "Opening camera..." : "Live edge frame and auto crop"}
+                        {processing ? "Opening camera..." : "Adjust the green frame to crop"}
                       </p>
                     </div>
                   </motion.button>
@@ -573,7 +586,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
               <motion.div key="review" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
                 <div
                   className="relative rounded-2xl overflow-hidden"
-                  style={{ background: "#EDE6DB", aspectRatio: `${reviewAspect}`, maxHeight: 360, touchAction: "none" }}
+                  style={{ background: "#EDE6DB", aspectRatio: `${reviewAspect}`, width: `min(100%, ${reviewAspect * 48}dvh)`, margin: "0 auto", touchAction: "none" }}
                   onPointerMove={moveCropGesture}
                   onPointerUp={(event) => {
                     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
@@ -603,21 +616,22 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
             )}
 
             {step === "preview" && (
-              <motion.div key="preview" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-4">
+              <motion.div key="preview" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="scan-editor">
+                <div className="scan-image-area">
                 {sourcePreviewUrl && (
                   <div className="rounded-2xl overflow-hidden" style={{ background: "#F0E8DC", border: "1px solid rgba(122,158,126,0.22)" }}>
                     <img src={sourcePreviewUrl} alt="detected ticket edge" className="w-full object-contain" style={{ maxHeight: 150 }} />
                   </div>
                 )}
                 <div
-                  ref={stageRef}
+                  ref={setStageElement}
                   className="relative rounded-2xl overflow-hidden flex items-center justify-center"
                   style={{
                     background: "#EDE6DB",
                     minHeight: previewAspect ? undefined : 160,
                     aspectRatio: previewAspect ? `${previewAspect}` : undefined,
-                    maxHeight: "42vh",
-                    width: "100%",
+                    width: previewAspect ? `min(100%, ${previewAspect * 48}dvh)` : "100%",
+                    margin: "0 auto",
                   }}
                 >
                   {previewUrl ? (
@@ -660,10 +674,10 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                       style={{
                         left: `${decoration.x}%`,
                         top: `${decoration.y}%`,
-                        width: decoration.size,
-                        height: decoration.size,
+                        width: decorationSize(decoration, stageWidth),
+                        height: decorationSize(decoration, stageWidth),
                         transform: `translate(-50%, -50%) rotate(${decoration.rotation}deg)`,
-                        fontSize: decoration.size * 0.78,
+                        fontSize: decorationSize(decoration, stageWidth) * 0.78,
                         touchAction: "none",
                         outline: selectedDecorationId === decoration.id ? "2px dashed rgba(122,158,126,0.8)" : "none",
                         borderRadius: 8,
@@ -721,6 +735,8 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                   ))}
                 </div>
 
+                </div>
+                <div className="scan-tools space-y-4">
                 <div className="space-y-3">
                   <div className="flex gap-2">
                     <div className="flex-1">
@@ -752,21 +768,26 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                   {activeTool === "tag" && <TagEditor tags={tags} draft={tagDraft} onDraft={setTagDraft} onAdd={addTag} onRemove={(tag) => setTags((current) => current.filter((item) => item !== tag))} />}
                 </div>
 
-                <AiOrganizePanel suggestion={aiSuggestion} loading={aiLoading} onAnalyze={handleAiOrganize} onApply={applyAiSuggestion} />
+                {error && <p role="alert" className="settings-status">{error}</p>}
+                {aiSettings.mode === 'off'
+                  ? <button className="text-button" onClick={onOpenSettings}>AI 已关闭 · 打开设置</button>
+                  : <><AiOrganizePanel suggestion={aiSuggestion} loading={aiLoading} onAnalyze={handleAiOrganize} onApply={applyAiSuggestion} />
+                    <button className="text-button" onClick={onOpenSettings}>{aiSettings.mode === 'custom' ? `模型 · ${aiSettings.model}` : '使用网站默认 AI'} · 设置</button></>}
+
 
                 <div>
-                  <label style={labelStyle}>Scan Name</label>
-                  <input className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What's this scan called?" />
+                  <label htmlFor="scan-name" style={labelStyle}>Scan Name</label>
+                  <input id="scan-name" className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="What's this scan called?" />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Date</label>
-                  <input className="w-full rounded-xl px-4 py-2.5 outline-none" style={fieldStyle} type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+                  <label htmlFor="scan-date" style={labelStyle}>Date</label>
+                  <input className="w-full rounded-xl px-4 py-2.5 outline-none" id="scan-date" style={fieldStyle} type="date" value={date} onChange={(event) => setDate(event.target.value)} />
                 </div>
 
                 <div>
-                  <label style={labelStyle}>Add a note (optional)</label>
-                  <textarea className="w-full rounded-xl px-4 py-2.5 outline-none resize-none" style={{ ...fieldStyle, minHeight: 72 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What happened that day?..." />
+                  <label htmlFor="scan-note" style={labelStyle}>Add a note (optional)</label>
+                  <textarea id="scan-note" className="w-full rounded-xl px-4 py-2.5 outline-none resize-none" style={{ ...fieldStyle, minHeight: 72 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="What happened that day?..." />
                 </div>
 
                 <div className="flex gap-3">
@@ -783,6 +804,7 @@ export function ScanModal({ toolbox, onClose, onConfirm }: ScanModalProps) {
                     <Check size={16} />
                     Plant this flower
                   </motion.button>
+                </div>
                 </div>
               </motion.div>
             )}
@@ -813,7 +835,7 @@ function AiOrganizePanel({
           </span>
           <div>
             <p style={{ fontFamily: "'Caveat', cursive", fontSize: 16, color: "#7A9E7E", margin: 0 }}>AI organize</p>
-            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>Cloud AI suggests, you confirm</p>
+            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>点击后发送扫描图，建议由你确认</p>
           </div>
         </div>
         <button className="rounded-xl px-3 py-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 12, opacity: loading ? 0.65 : 1 }} onClick={onAnalyze} disabled={loading}>
@@ -821,6 +843,7 @@ function AiOrganizePanel({
         </button>
       </div>
 
+      {suggestion?.warning && <p className="settings-status" role="status">{suggestion.warning}</p>}
       {suggestion && (
         <div className="mt-3 space-y-2">
           <div className="rounded-xl p-3" style={{ background: "#FDFAF6" }}>
@@ -1166,7 +1189,7 @@ const labelStyle = {
   marginBottom: 4,
 };
 
-const fieldStyle = {
+const fieldStyle: React.CSSProperties = {
   fontFamily: "'Caveat', cursive",
   fontSize: 16,
   color: "#4A3728",

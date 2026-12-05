@@ -1,4 +1,5 @@
 import type { ToolboxState, Ticket, UserProfile } from "../types";
+import { AI_SETTINGS_KEY } from "./aiSettings";
 import { platform } from "./platform";
 
 const DATA_VERSION = 2;
@@ -60,7 +61,7 @@ export function saveProfile(profile: UserProfile) {
 }
 
 export function clearLocalUserData() {
-  return [TICKETS_KEY, TOOLBOX_KEY, PROFILE_KEY, LEGACY_TICKETS_KEY, LEGACY_TOOLBOX_KEY, LEGACY_PROFILE_KEY].every((key) => platform.removeJson(key));
+  return [TICKETS_KEY, TOOLBOX_KEY, PROFILE_KEY, LEGACY_TICKETS_KEY, LEGACY_TOOLBOX_KEY, LEGACY_PROFILE_KEY, AI_SETTINGS_KEY].map((key) => platform.removeJson(key)).every(Boolean);
 }
 
 export function exportBackup(tickets: Ticket[], toolbox: ToolboxState) {
@@ -122,7 +123,8 @@ function migrateTickets(value: unknown, fallback: Ticket[]): Ticket[] {
         createdAt: item.createdAt || now,
         updatedAt: item.updatedAt || item.createdAt || now,
         decorations: Array.isArray(item.decorations) ? item.decorations : [],
-        tags: Array.isArray(item.tags) ? item.tags : [],
+        favorite: item.favorite === true,
+        tags: Array.isArray(item.tags) ? item.tags.filter((tag) => typeof tag === "string") : [],
       } as Ticket;
     });
 }

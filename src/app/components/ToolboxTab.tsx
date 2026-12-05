@@ -80,7 +80,7 @@ export function ToolboxTab({ toolbox, tickets, onChangeToolbox, onClearLocalData
   };
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: "#F7F3EE" }}>
+    <div className="toolbox-content w-full h-full flex flex-col" style={{ background: "#F7F3EE" }}>
       <div className="px-6 pt-6 pb-4 flex-shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div>

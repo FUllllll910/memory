@@ -5,6 +5,7 @@ export interface Ticket {
   title: string;
   date: string;
   isExample?: boolean;
+  favorite?: boolean;
   note?: string;
   imageUrl?: string;
   imageName?: string;
@@ -31,6 +32,7 @@ export interface TicketDecoration {
   x: number;
   y: number;
   size: number;
+  sizePercent?: number;
   rotation: number;
 }
 

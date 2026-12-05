@@ -6,6 +6,7 @@ import type { Ticket, ToolboxState } from "../types";
 
 interface VineTabProps {
   tickets: Ticket[];
+  filtered?: boolean;
   toolbox: ToolboxState;
   onUpdateTicket: (ticket: Ticket) => void;
   onDeleteTicket: (ticketId: string) => void;
@@ -47,7 +48,7 @@ function buildVinePath(groups: { date: string; items: Ticket[] }[]) {
   return segments.join(" ");
 }
 
-export function VineTab({ tickets, toolbox, onUpdateTicket, onDeleteTicket }: VineTabProps) {
+export function VineTab({ filtered, tickets, toolbox, onUpdateTicket, onDeleteTicket }: VineTabProps) {
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const groups = groupByDate(tickets);
   const pathRef = useRef<SVGPathElement>(null);
@@ -65,15 +66,15 @@ export function VineTab({ tickets, toolbox, onUpdateTicket, onDeleteTicket }: Vi
       <div className="w-full h-full flex items-center justify-center" style={{ background: "#F7F3EE" }}>
         <div className="text-center" style={{ fontFamily: "'Caveat', cursive", color: "#7A9E7E" }}>
           <div style={{ fontSize: 52 }}>🌿</div>
-          <p style={{ fontSize: 18, marginTop: 8 }}>The vine is still growing</p>
-          <p style={{ fontSize: 14, opacity: 0.7, marginTop: 4 }}>Scan a ticket to leave a mark in time</p>
+          <p style={{ fontSize: 18, marginTop: 8 }}>{filtered ? "No matching memories" : "The vine is still growing"}</p>
+          <p style={{ fontSize: 14, opacity: 0.7, marginTop: 4 }}>{filtered ? "Try another tag or clear the filters above" : "Scan a ticket to leave a mark in time"}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: "#F7F3EE" }}>
+    <div className="vine-content w-full h-full flex flex-col" style={{ background: "#F7F3EE" }}>
       <div className="px-6 pt-5 pb-3 flex-shrink-0">
         <h2 style={{ fontFamily: "'Caveat', cursive", fontSize: 26, color: "#4A3728", margin: 0 }}>Memory Vine</h2>
         <p style={{ fontSize: 12, color: "#8B7355", margin: "2px 0 0", fontFamily: "'Noto Sans SC', sans-serif" }}>
@@ -157,7 +158,9 @@ export function VineTab({ tickets, toolbox, onUpdateTicket, onDeleteTicket }: Vi
                   {group.items.map((ticket) => (
                     <motion.button
                       key={ticket.id}
-                      className="relative rounded-2xl overflow-hidden"
+                      title={`${ticket.favorite ? "♥ " : ""}${ticket.title}`}
+                      className="vine-card relative rounded-2xl overflow-hidden"
+                      aria-label={ticket.title}
                       style={{
                         width: 88,
                         height: 108,

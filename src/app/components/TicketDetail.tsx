@@ -1,6 +1,8 @@
+import { useElementWidth } from "../hooks/useElementWidth";
+import { decorationSize } from "../lib/decorations";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
-import { Check, Eraser, Minus, Pencil, Plus, RotateCcw, Trash2, Type, Undo2, X } from "lucide-react";
+import { Heart, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Trash2, Type, Undo2, X } from "lucide-react";
 import { motion } from "motion/react";
 import { createId } from "../lib/id";
 import type { BrushType, Ticket, TicketDecoration, ToolboxState } from "../types";
@@ -46,6 +48,7 @@ const BRUSHES: { id: BrushType; name: string }[] = [
 const BRUSH_COLORS = ["#D4A5A5", "#7A9E7E", "#B8A9C9", "#F5D37A", "#C9A882", "#A8C5A0", "#E8B4B8", "#4A3728", "#8B7355"];
 
 export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: TicketDetailProps) {
+  const [favorite, setFavorite] = useState(Boolean(ticket.favorite));
   const [isEditing, setIsEditing] = useState(false);
   const [activeTool, setActiveTool] = useState<EditorTool>("brush");
   const [note, setNote] = useState(ticket.note || "");
@@ -61,7 +64,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
   const [brushSize, setBrushSize] = useState(toolbox.brushSize);
   const [eraserSize, setEraserSize] = useState(16);
   const [eraserMode, setEraserMode] = useState<EraserMode>("pixel");
-  const stageRef = useRef<HTMLDivElement>(null);
+  const { ref: stageRef, setElement: setStageElement, width: stageWidth } = useElementWidth();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imageAspect, setImageAspect] = useState<number | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -73,7 +76,6 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
     setDecorations(ticket.decorations || []);
     setHistory([]);
     setSelectedDecorationId(null);
-    setImageAspect(null);
   }, [ticket.id, ticket.note, ticket.tags, ticket.decorations]);
 
   useEffect(() => {
@@ -91,7 +93,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
   const saveChanges = () => {
     const canvas = canvasRef.current;
     const doodleUrl = canvas ? canvas.toDataURL("image/png") : ticket.doodleUrl;
-    onEdit?.({ ...ticket, note: note.trim() || undefined, tags, doodleUrl, decorations });
+    onEdit?.({ ...ticket, favorite, note: note.trim() || undefined, tags, doodleUrl, decorations });
     setIsEditing(false);
     setSelectedDecorationId(null);
   };
@@ -139,7 +141,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
         id,
         x: 50,
         y: 50,
-        size: 38,
+        size: 38, sizePercent: stageWidth ? 3800 / stageWidth : undefined,
         rotation: Math.floor(Math.random() * 20) - 10,
       },
     ]);
@@ -196,7 +198,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
     if (!rect) return;
     const centerX = rect.left + (decoration.x / 100) * rect.width;
     const centerY = rect.top + (decoration.y / 100) * rect.height;
-    setDecorationGesture({ id: decoration.id, mode, startX: event.clientX, startY: event.clientY, startSize: decoration.size, startRotation: decoration.rotation, centerX, centerY });
+    setDecorationGesture({ id: decoration.id, mode, startX: event.clientX, startY: event.clientY, startSize: decorationSize(decoration, stageWidth), startRotation: decoration.rotation, centerX, centerY });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -211,7 +213,8 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
     if (decorationGesture.mode === "resize") {
       const startDistance = distance({ x: decorationGesture.startX, y: decorationGesture.startY }, { x: decorationGesture.centerX, y: decorationGesture.centerY }) || 1;
       const nextDistance = distance({ x: event.clientX, y: event.clientY }, { x: decorationGesture.centerX, y: decorationGesture.centerY });
-      updateDecoration(decorationGesture.id, { size: clamp(decorationGesture.startSize * (nextDistance / startDistance), 20, 112) });
+      const size = clamp(decorationGesture.startSize * (nextDistance / startDistance), 20, Math.max(112, stageWidth * 0.7));
+      updateDecoration(decorationGesture.id, { size, sizePercent: stageWidth ? size / stageWidth * 100 : undefined });
       return;
     }
 
@@ -259,14 +262,14 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
     background: "#EDE6DB",
     minHeight: ticket.imageUrl && imageAspect ? undefined : 200,
     aspectRatio: ticket.imageUrl && imageAspect ? `${imageAspect}` : undefined,
-    maxHeight: ticket.imageUrl && imageAspect ? "46vh" : undefined,
-    width: "100%",
+    width: ticket.imageUrl && imageAspect ? `min(100%, ${imageAspect * 48}dvh)` : "100%",
+    margin: "0 auto",
     overflow: "hidden",
   };
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center"
+      className="editor-overlay fixed inset-0 z-50 flex items-center justify-center"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -276,18 +279,19 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
       }}
     >
       <motion.div
-        className="relative rounded-2xl shadow-2xl overflow-hidden"
-        style={{ maxWidth: 390, width: "92%", background: "#FDFAF6", border: "1px solid rgba(74,55,40,0.1)" }}
+        className="detail-panel relative rounded-2xl shadow-2xl overflow-hidden"
+        role="dialog" aria-modal="true" aria-label={ticket.title}
+        style={{ background: "#FDFAF6", border: "1px solid rgba(74,55,40,0.1)" }}
         initial={{ scale: 0.6, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.6, opacity: 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 25 }}
       >
-        <button className="absolute top-3 right-3 z-10 rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} onClick={onClose}>
+        <button className="absolute top-3 right-3 z-10 rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} aria-label="关闭详情" onClick={onClose}>
           <X size={16} color="#4A3728" />
         </button>
 
-        <div ref={stageRef} className="relative" style={stageStyle}>
+        <div className="detail-image-area"><div ref={setStageElement} className="image-stage relative" style={stageStyle}>
           {ticket.imageUrl ? (
             <img
               src={ticket.imageUrl}
@@ -336,10 +340,10 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
               style={{
                 left: `${decoration.x}%`,
                 top: `${decoration.y}%`,
-                width: decoration.size,
-                height: decoration.size,
+                width: decorationSize(decoration, stageWidth),
+                height: decorationSize(decoration, stageWidth),
                 transform: `translate(-50%, -50%) rotate(${decoration.rotation}deg)`,
-                fontSize: decoration.size * 0.78,
+                fontSize: decorationSize(decoration, stageWidth) * 0.78,
                 pointerEvents: isEditing ? "auto" : "none",
                 cursor: isEditing ? "grab" : "default",
                 touchAction: "none",
@@ -401,7 +405,8 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
           ))}
         </div>
 
-        <div className="p-4">
+        </div>
+        <div className="detail-tools p-4">
           <div className="flex items-start justify-between mb-2">
             <div>
               <h3 style={{ fontFamily: "'Caveat', cursive", fontSize: 20, color: "#4A3728", margin: 0 }}>{ticket.title}</h3>
@@ -410,7 +415,11 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
                 {ticket.date}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="detail-actions flex gap-2">
+              <button className="icon-button" aria-label={favorite ? "取消收藏" : "收藏记忆"} aria-pressed={favorite}
+                onClick={() => { setFavorite(!favorite); if (!isEditing) onEdit?.({ ...ticket, favorite: !favorite }); }}>
+                <Heart size={18} color="#C96882" fill={favorite ? '#C96882' : 'none'} />
+              </button>
               {isEditing ? (
                 <button className="rounded-full p-1.5 transition-colors" style={{ background: "#7A9E7E" }} onClick={saveChanges} title="Save">
                   <Check size={14} color="#FDFAF6" />
