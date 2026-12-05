@@ -22,11 +22,11 @@ interface MemoryAiInput {
 }
 
 const KIND_RULES = [
-  { kind: "concert ticket", tags: ["music", "ticket"], patterns: [/concert/i, /show/i, /live/i, /music/i] },
-  { kind: "travel ticket", tags: ["travel", "ticket"], patterns: [/train/i, /rail/i, /flight/i, /boarding/i, /bus/i, /ticket/i] },
-  { kind: "receipt", tags: ["receipt", "daily"], patterns: [/receipt/i, /invoice/i, /bill/i, /order/i] },
-  { kind: "instant photo", tags: ["photo", "instax"], patterns: [/instax/i, /polaroid/i, /photo/i] },
-  { kind: "memory card", tags: ["memory", "keepsake"], patterns: [/card/i, /postcard/i, /note/i] },
+  { kind: "演出票根", tags: ["音乐", "票根"], patterns: [/concert/i, /show/i, /live/i, /music/i, /演出|音乐|演唱会/] },
+  { kind: "旅途票根", tags: ["旅行", "票根"], patterns: [/train/i, /rail/i, /flight/i, /boarding/i, /bus/i, /ticket/i, /车票|机票|旅行/] },
+  { kind: "日常小票", tags: ["日常小票", "日常"], patterns: [/receipt/i, /invoice/i, /bill/i, /order/i, /小票|收据/] },
+  { kind: "拍立得照片", tags: ["照片", "拍立得"], patterns: [/instax/i, /polaroid/i, /photo/i, /照片|拍立得/] },
+  { kind: "纪念卡片", tags: ["回忆", "纪念"], patterns: [/card/i, /postcard/i, /note/i, /明信片|卡片|来信/] },
 ];
 
 export async function suggestMemoryMetadata(input: MemoryAiInput, settings: AiSettings, signal?: AbortSignal): Promise<MemoryAiSuggestion> {
@@ -106,7 +106,7 @@ function createLocalSuggestion(input: MemoryAiInput): MemoryAiSuggestion {
     tags,
     note:
       input.existingNote?.trim() ||
-      `A ${kind} saved from ${formatReadableDate(input.date)}. Keep the small details, colors, and feeling of this day here.`,
+      `把${formatReadableDate(input.date)}的这一刻轻轻收好，让平凡的日子也有迹可循。`,
     visualHints: buildVisualHints(kind, input.aspect),
     source: "local",
   };
@@ -128,16 +128,16 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Unable to prepare image for AI analysis"));
+    image.onerror = () => reject(new Error("图片准备失败，请重新选取。"));
     image.src = src;
   });
 }
 
 function inferKindFromAspect(aspect?: number | null) {
-  if (!aspect) return { kind: "memory scan", tags: ["memory"], confidence: 0.48 };
-  if (aspect > 1.35) return { kind: "wide ticket", tags: ["ticket", "travel"], confidence: 0.58 };
-  if (aspect < 0.78) return { kind: "receipt or portrait photo", tags: ["receipt", "daily"], confidence: 0.54 };
-  return { kind: "instant photo or square keepsake", tags: ["photo", "keepsake"], confidence: 0.56 };
+  if (!aspect) return { kind: "生活片刻", tags: ["回忆"], confidence: 0.48 };
+  if (aspect > 1.35) return { kind: "横版票根", tags: ["票根", "旅行"], confidence: 0.58 };
+  if (aspect < 0.78) return { kind: "小票或竖版照片", tags: ["日常小票", "日常"], confidence: 0.54 };
+  return { kind: "照片或方形纪念物", tags: ["照片", "纪念"], confidence: 0.56 };
 }
 
 function titleFromKind(kind: string, date: string) {
@@ -146,23 +146,23 @@ function titleFromKind(kind: string, date: string) {
 }
 
 function buildVisualHints(kind: string, aspect?: number | null) {
-  const hints = [`Recognized as ${kind}`];
+  const hints = [`根据文件信息推测：${kind}`];
   if (aspect) {
-    hints.push(aspect > 1 ? "Landscape-shaped scan" : aspect < 1 ? "Portrait-shaped scan" : "Square-shaped scan");
+    hints.push(aspect > 1 ? "横向画幅" : aspect < 1 ? "纵向画幅" : "方形画幅");
   }
-  hints.push("Review before planting");
+  hints.push("请确认建议后再保存");
   return hints;
 }
 
 function formatMonthTag(date: string) {
-  return date ? date.slice(0, 7) : "undated";
+  return date ? date.slice(0, 7) : "日期未定";
 }
 
 function formatReadableDate(date: string) {
-  if (!date) return "this day";
+  if (!date) return "这一天";
   const parsed = new Date(`${date}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return date;
-  return parsed.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
+  return parsed.toLocaleDateString("zh-CN", { month: "short", day: "numeric", year: "numeric" });
 }
 
 function unique(values: string[]) {

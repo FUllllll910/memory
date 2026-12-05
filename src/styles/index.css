@@ -3,3 +3,5 @@
 @import './theme.css';
 @import './wechat-legacy.css';
 @import './responsive.css';
+
+@import "./journal.css";

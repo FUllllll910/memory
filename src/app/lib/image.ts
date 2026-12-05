@@ -67,16 +67,16 @@ export async function prepareManualCropImage(file: File, maxSize = 1800, quality
   return enhanceFullImage(image, file.name, dataUrl, maxSize, quality);
 }
 
-export async function cropDataUrlByBox(dataUrl: string, box: CropBox, name = "Manual Scan", maxSize = 1800, quality = 0.92): Promise<PreparedImage> {
+export async function cropDataUrlByBox(dataUrl: string, box: CropBox, name = "纸上的片刻", maxSize = 1800, quality = 0.92): Promise<PreparedImage> {
   const image = await loadImage(dataUrl);
   return cropSourceByBox(image, box, name, maxSize, quality);
 }
 
-export function cropCanvasByBox(canvas: HTMLCanvasElement, box: CropBox, name = "Camera Scan", maxSize = 1800, quality = 0.92): PreparedImage {
+export function cropCanvasByBox(canvas: HTMLCanvasElement, box: CropBox, name = "镜头里的片刻", maxSize = 1800, quality = 0.92): PreparedImage {
   return cropSourceByBox(canvas, box, name, maxSize, quality);
 }
 
-export function prepareScannedCanvas(source: HTMLCanvasElement, name = "Camera Scan", maxSize = 1800, quality = 0.9): PreparedImage {
+export function prepareScannedCanvas(source: HTMLCanvasElement, name = "镜头里的片刻", maxSize = 1800, quality = 0.9): PreparedImage {
   const detection = detectDocumentRegion(source);
   if (detection && detection.confidence >= 0.42) {
     return {
@@ -136,7 +136,7 @@ export function detectDocumentPreviewFromCanvas(source: HTMLCanvasElement) {
 export function titleFromFileName(fileName: string) {
   const withoutExt = fileName.replace(/\.[^.]+$/, "");
   const cleaned = withoutExt.replace(/[_-]+/g, " ").trim();
-  return cleaned || "Untitled Ticket";
+  return cleaned || "未命名的记忆";
 }
 
 function enhanceFullImage(image: ImageSource, fileName: string, fallbackDataUrl: string, maxSize: number, quality: number): PreparedImage {
@@ -838,22 +838,22 @@ function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Unable to load image"));
+    image.onerror = () => reject(new Error("图片加载失败，请重新选取。"));
     image.src = src;
   });
 }
 
 function assertImageFile(file: File, maxBytes: number) {
   if (!file.type.startsWith("image/")) {
-    throw new Error("Please choose an image file.");
+    throw new Error("请选择图片文件。");
   }
   if (file.size > maxBytes) {
-    throw new Error(`This image is too large. Please choose one under ${Math.round(maxBytes / 1024 / 1024)}MB.`);
+    throw new Error(`图片文件过大，请选择小于 ${Math.round(maxBytes / 1024 / 1024)} MB 的图片。`);
   }
 }
 
 function assertImageDimensions(width: number, height: number) {
   if (width * height > MAX_IMAGE_PIXELS) {
-    throw new Error("This image is too large to process safely. Please choose a smaller photo.");
+    throw new Error("图片尺寸过大，请换一张较小的照片。");
   }
 }
