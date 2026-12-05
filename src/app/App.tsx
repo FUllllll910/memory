@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Settings, Sprout, BookOpen, Layers, Plus } from "lucide-react";
 import { MemoryFilters } from "./components/MemoryFilters";
 import { AiSettingsModal } from "./components/AiSettingsModal";
 import { EMPTY_FILTERS, filterTickets } from "./lib/ticketFilters";
@@ -16,11 +16,11 @@ import type { Ticket, ToolboxState, UserProfile } from "./types";
 
 const EXAMPLE_TICKET: Ticket = {
   id: "example-ticket",
-  title: "Example: Spring Concert",
+  title: "春日散场，余音未歇",
   date: "2026-06-08",
   isExample: true,
-  note: "Tap this flower to preview how a scanned ticket opens and how editing works.",
-  tags: ["example", "music"],
+  note: "那晚的歌声还留在耳边，回家的路上，风也轻轻和着。这里是一份示例记忆，点开便可试着写下你的故事。",
+  tags: ["示例", "音乐"],
   gardenX: 360,
   gardenY: 360,
   flowerType: "rose",
@@ -45,7 +45,7 @@ export default function App() {
   const matchingIds = new Set(matchingTickets.map((ticket) => ticket.id));
   const handleAiSettings = (value: AiSettings) => {
     setAiSettings(value);
-    if (!saveAiSettings(value)) setStorageError("AI preferences could not be saved. They still apply for this session.");
+    if (!saveAiSettings(value)) setStorageError("设置暂时无法保存，本次使用仍然有效。");
   };
   const [profileOpen, setProfileOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -61,21 +61,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setStorageError(saveTickets(tickets) ? "" : "Local storage is full or unavailable. Export a backup before adding more scans.");
+    setStorageError(saveTickets(tickets) ? "" : "设备存储已满或暂不可用，请先导出备份，再收录新的记忆。");
   }, [tickets]);
 
   useEffect(() => {
-    setStorageError(saveToolbox(toolbox) ? "" : "Sticker storage failed. Please remove unused stickers or export a backup.");
+    setStorageError(saveToolbox(toolbox) ? "" : "素材保存失败，请移除不用的素材或导出备份。");
   }, [toolbox]);
 
   useEffect(() => {
-    setStorageError(saveProfile(profile) ? "" : "Profile storage failed. Your login state may not persist.");
+    setStorageError(saveProfile(profile) ? "" : "个人信息未能保存，刷新后可能需要重新登录。");
   }, [profile]);
 
   const handleClearLocalData = () => {
-    if (!window.confirm("Clear local scans, stickers, and profile data on this device? Export a backup first if needed.")) return;
+    if (!window.confirm("确定清空此设备上的记忆、素材和个人信息吗？此操作无法撤销，请先导出备份。")) return;
     if (!clearLocalUserData()) {
-      setStorageError("Unable to clear local data. Please try again after freeing device storage.");
+      setStorageError("暂时无法清空数据，请释放设备空间后重试。");
       return;
     }
     setAiSettings({ ...DEFAULT_AI_SETTINGS });
@@ -104,10 +104,10 @@ export default function App() {
     setTickets((prev) => prev.filter((ticket) => ticket.id !== ticketId));
   };
 
-  const navItems: { id: TabId; label: string; icon: string }[] = [
-    { id: "garden", label: "Garden", icon: "🌿" },
-    { id: "vine", label: "Memory Vine", icon: "🌱" },
-    { id: "toolbox", label: "Treasure Box", icon: "🎨" },
+  const navItems: { id: TabId; label: string; icon: typeof Sprout }[] = [
+    { id: "garden", label: "一隅花园", icon: Sprout },
+    { id: "vine", label: "岁月成册", icon: BookOpen },
+    { id: "toolbox", label: "拾光小筑", icon: Layers },
   ];
   const profileLabel = profile.signedIn ? profile.nickName || "微信用户" : "未登录";
 
@@ -120,8 +120,9 @@ export default function App() {
         className="app-header flex-shrink-0 flex items-center justify-between px-5"
         style={{ height: 56, background: "rgba(247,243,238,0.95)", backdropFilter: "blur(8px)" }}
       >
-        <span className="app-brand" style={{ fontFamily: "'Caveat', cursive", fontSize: 25, lineHeight: 1, color: "#7A9E7E" }}>Memory Garden</span>
+        <div className="brand-lockup"><span className="brand-seal"><Sprout size={25} strokeWidth={1.3} /></span><div><span className="app-brand">记忆花园</span><span className="brand-caption">把日子，种成花。</span></div></div>
         <div className="flex items-center gap-2">
+          <button className="header-new" onClick={() => setScanning(true)}><Plus size={16} /> 收录一刻</button><button className="icon-button header-settings" aria-label="打开整理设置" onClick={() => setSettingsOpen(true)}><Settings size={19} /></button>
           <span className="truncate" style={{ fontSize: 11, color: "#8B7355", maxWidth: 96 }}>{profileLabel}</span>
           <button
             className="rounded-full flex items-center justify-center"
@@ -154,7 +155,7 @@ export default function App() {
           )}
           {activeTab === "toolbox" && (
             <motion.div key="toolbox" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <ToolboxTab toolbox={toolbox} onChangeToolbox={setToolbox} tickets={tickets} onClearLocalData={handleClearLocalData} />
+              <ToolboxTab toolbox={toolbox} onChangeToolbox={setToolbox} tickets={tickets} onOpenSettings={() => setSettingsOpen(true)} onClearLocalData={handleClearLocalData} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -173,10 +174,11 @@ export default function App() {
               minWidth: 72,
             }}
             whileTap={{ scale: 0.93 }}
+            aria-current={activeTab === item.id ? "page" : undefined}
             onClick={() => setActiveTab(item.id)}
           >
             <motion.span style={{ fontSize: 22 }} animate={{ scale: activeTab === item.id ? 1.2 : 1 }} transition={{ type: "spring", stiffness: 400, damping: 20 }}>
-              {item.icon}
+              <item.icon size={23} strokeWidth={1.4} />
             </motion.span>
             <span
               style={{
@@ -203,7 +205,12 @@ function normalizeInitialTickets(tickets: Ticket[]) {
   const oldSeedIds = new Set(["1", "2", "3", "4", "5", "6"]);
   const userTickets = tickets.filter((ticket) => !oldSeedIds.has(ticket.id) && ticket.id !== EXAMPLE_TICKET.id);
   const savedExample = tickets.find((ticket) => ticket.id === EXAMPLE_TICKET.id);
-  return [{ ...EXAMPLE_TICKET, ...savedExample }, ...userTickets];
+  const example = { ...EXAMPLE_TICKET, ...savedExample };
+  // Only migrate the original sample copy; preserve anything the user edited.
+  if (example.title === "Example: Spring Concert") example.title = EXAMPLE_TICKET.title;
+  if (example.note === "Tap this flower to preview how a scanned ticket opens and how editing works.") example.note = EXAMPLE_TICKET.note;
+  if (example.tags?.join(",") === "example,music") example.tags = EXAMPLE_TICKET.tags;
+  return [example, ...userTickets];
 }
 
 function AvatarFlower({ profile }: { profile: UserProfile }) {
@@ -268,13 +275,13 @@ function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSett
             <AvatarFlower profile={profile} />
           </div>
           <div>
-            <p style={{ fontFamily: "'Caveat', cursive", fontSize: 18, color: "#4A3728", margin: 0 }}>{profile.signedIn ? profile.nickName || "微信用户" : "微信登录"}</p>
-            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>{profile.sessionReady ? "微信会话已准备" : "用于后续云端同步"}</p>
+            <p style={{ fontFamily: "var(--serif)", fontSize: 18, color: "#4A3728", margin: 0 }}>{profile.signedIn ? profile.nickName || "微信用户" : "微信登录"}</p>
+            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>{profile.sessionReady ? "微信会话已准备" : "记忆暂存于此设备"}</p>
           </div>
         </div>
         <div className="rounded-xl px-3 py-2 mb-3" style={profileFieldStyle}>
           <p style={{ margin: 0, fontSize: 12, color: "#8B7355", lineHeight: 1.6 }}>
-            {platform.isWechatMiniProgram() ? "点击授权后，小程序会读取你的微信头像和昵称；wx.login 返回的 code 需要交给后端换取 openid。" : "当前是 Web 预览环境，点击后会模拟微信用户信息。"}
+            {platform.isWechatMiniProgram() ? "授权后可使用微信头像和昵称。记忆仍保存在当前设备，尚不支持跨设备同步。" : "网页版暂不支持真实微信登录。可体验访客资料，记忆仅保存在当前设备。"}
           </p>
         </div>
         {error && <p style={{ margin: "0 0 8px", fontSize: 12, color: "#D4604A" }}>{error}</p>}
@@ -290,7 +297,7 @@ function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSett
             </button>
           )}
           <button className="flex-1 rounded-xl py-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 13, opacity: loading ? 0.65 : 1 }} onClick={login} disabled={loading}>
-            {loading ? "登录中..." : "微信授权"}
+            {loading ? "正在准备…" : platform.isWechatMiniProgram() ? "微信授权" : "体验访客资料"}
           </button>
         </div>
       </motion.div>
