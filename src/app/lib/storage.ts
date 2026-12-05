@@ -112,7 +112,7 @@ function migrateTickets(value: unknown, fallback: Ticket[]): Ticket[] {
       return {
         ...item,
         id: String(item.id || `ticket-${Date.now()}`),
-        title: item.title || "Untitled Scan",
+        title: item.title || "未命名的记忆",
         date: item.date || now.slice(0, 10),
         gardenX: Number(item.gardenX || 360),
         gardenY: Number(item.gardenY || 360),
