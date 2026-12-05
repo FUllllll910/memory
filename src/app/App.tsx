@@ -1,3 +1,8 @@
+import { Settings } from "lucide-react";
+import { MemoryFilters } from "./components/MemoryFilters";
+import { AiSettingsModal } from "./components/AiSettingsModal";
+import { EMPTY_FILTERS, filterTickets } from "./lib/ticketFilters";
+import { DEFAULT_AI_SETTINGS, loadAiSettings, saveAiSettings, type AiSettings } from "./lib/aiSettings";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { GardenTab } from "./components/GardenTab";
@@ -33,9 +38,27 @@ export default function App() {
   const [tickets, setTickets] = useState<Ticket[]>(() => normalizeInitialTickets(loadTickets([EXAMPLE_TICKET])));
   const [toolbox, setToolbox] = useState<ToolboxState>(() => ({ ...DEFAULT_TOOLBOX, ...loadToolbox() }));
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [aiSettings, setAiSettings] = useState(loadAiSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const matchingTickets = filterTickets(tickets, filters);
+  const matchingIds = new Set(matchingTickets.map((ticket) => ticket.id));
+  const handleAiSettings = (value: AiSettings) => {
+    setAiSettings(value);
+    if (!saveAiSettings(value)) setStorageError("AI preferences could not be saved. They still apply for this session.");
+  };
   const [profileOpen, setProfileOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [storageError, setStorageError] = useState("");
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const resize = () => document.documentElement.style.setProperty('--app-height', `${viewport?.height || window.innerHeight}px`);
+    resize();
+    viewport?.addEventListener('resize', resize);
+    window.addEventListener('resize', resize);
+    return () => { viewport?.removeEventListener('resize', resize); window.removeEventListener('resize', resize); };
+  }, []);
 
   useEffect(() => {
     setStorageError(saveTickets(tickets) ? "" : "Local storage is full or unavailable. Export a backup before adding more scans.");
@@ -55,6 +78,8 @@ export default function App() {
       setStorageError("Unable to clear local data. Please try again after freeing device storage.");
       return;
     }
+    setAiSettings({ ...DEFAULT_AI_SETTINGS });
+    setFilters(EMPTY_FILTERS);
     setTickets(normalizeInitialTickets([EXAMPLE_TICKET]));
     setToolbox(DEFAULT_TOOLBOX);
     setProfile({ nickName: "", avatarUrl: "", sessionReady: false, signedIn: false });
@@ -62,6 +87,8 @@ export default function App() {
   };
 
   const handleConfirmTicket = (draft: TicketDraft) => {
+    setFilters(EMPTY_FILTERS);
+    setActiveTab("garden");
     setTickets((prev) => [...prev, createTicketFromDraft(draft, prev)]);
   };
 
@@ -86,14 +113,14 @@ export default function App() {
 
   return (
     <div
-      className="flex flex-col w-full h-full"
-      style={{ fontFamily: "'Noto Sans SC', sans-serif", background: "#F7F3EE", maxWidth: 480, margin: "0 auto", position: "relative" }}
+      className="app-shell flex flex-col w-full h-full"
+      style={{ fontFamily: "'Noto Sans SC', sans-serif", background: "#F7F3EE", margin: "0 auto", position: "relative" }}
     >
       <div
-        className="flex-shrink-0 flex items-center justify-between px-5"
+        className="app-header flex-shrink-0 flex items-center justify-between px-5"
         style={{ height: 56, background: "rgba(247,243,238,0.95)", backdropFilter: "blur(8px)" }}
       >
-        <span style={{ fontFamily: "'Caveat', cursive", fontSize: 25, lineHeight: 1, color: "#7A9E7E" }}>Memory Garden</span>
+        <span className="app-brand" style={{ fontFamily: "'Caveat', cursive", fontSize: 25, lineHeight: 1, color: "#7A9E7E" }}>Memory Garden</span>
         <div className="flex items-center gap-2">
           <span className="truncate" style={{ fontSize: 11, color: "#8B7355", maxWidth: 96 }}>{profileLabel}</span>
           <button
@@ -107,7 +134,8 @@ export default function App() {
         </div>
       </div>
 
-      <div className="flex-1 relative overflow-hidden">
+      {activeTab !== "toolbox" && <MemoryFilters tickets={tickets} value={filters} count={matchingTickets.length} onChange={setFilters} />}
+      <div className="app-content flex-1 relative overflow-hidden">
         {storageError && (
           <div className="absolute left-4 right-4 top-3 z-40 rounded-xl px-3 py-2" style={{ background: "#F7D8CF", color: "#8B3E2F", fontSize: 12, boxShadow: "0 8px 20px rgba(74,55,40,0.12)" }}>
             {storageError}
@@ -116,12 +144,12 @@ export default function App() {
         <AnimatePresence mode="wait">
           {activeTab === "garden" && (
             <motion.div key="garden" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <GardenTab tickets={tickets} toolbox={toolbox} onScan={() => setScanning(true)} onUpdateTicket={handleUpdateTicket} onDeleteTicket={handleDeleteTicket} />
+              <GardenTab matchingIds={matchingIds} tickets={tickets} toolbox={toolbox} onScan={() => setScanning(true)} onUpdateTicket={handleUpdateTicket} onDeleteTicket={handleDeleteTicket} />
             </motion.div>
           )}
           {activeTab === "vine" && (
             <motion.div key="vine" className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-              <VineTab tickets={tickets} toolbox={toolbox} onUpdateTicket={handleUpdateTicket} onDeleteTicket={handleDeleteTicket} />
+              <VineTab filtered={matchingTickets.length !== tickets.length} tickets={matchingTickets} toolbox={toolbox} onUpdateTicket={handleUpdateTicket} onDeleteTicket={handleDeleteTicket} />
             </motion.div>
           )}
           {activeTab === "toolbox" && (
@@ -133,7 +161,7 @@ export default function App() {
       </div>
 
       <nav
-        className="flex-shrink-0 flex items-center justify-around px-4 pb-2 pt-2"
+        className="app-nav flex-shrink-0 flex items-center justify-around px-4 pb-2 pt-2"
         style={{ background: "rgba(253,250,246,0.96)", backdropFilter: "blur(12px)", borderTop: "1px solid rgba(74,55,40,0.08)" }}
       >
         {navItems.map((item) => (
@@ -164,8 +192,9 @@ export default function App() {
         ))}
       </nav>
 
-      <AnimatePresence>{scanning && <ScanModal toolbox={toolbox} onClose={() => setScanning(false)} onConfirm={handleConfirmTicket} />}</AnimatePresence>
-      <AnimatePresence>{profileOpen && <ProfileModal profile={profile} onSave={setProfile} onClose={() => setProfileOpen(false)} />}</AnimatePresence>
+      <AnimatePresence>{scanning && <ScanModal aiSettings={aiSettings} onOpenSettings={() => setSettingsOpen(true)} toolbox={toolbox} onClose={() => setScanning(false)} onConfirm={handleConfirmTicket} />}</AnimatePresence>
+      <AnimatePresence>{profileOpen && <ProfileModal onOpenSettings={() => { setProfileOpen(false); setSettingsOpen(true); }} profile={profile} onSave={setProfile} onClose={() => setProfileOpen(false)} />}</AnimatePresence>
+      {settingsOpen && <AiSettingsModal settings={aiSettings} onSave={handleAiSettings} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }
@@ -173,7 +202,8 @@ export default function App() {
 function normalizeInitialTickets(tickets: Ticket[]) {
   const oldSeedIds = new Set(["1", "2", "3", "4", "5", "6"]);
   const userTickets = tickets.filter((ticket) => !oldSeedIds.has(ticket.id) && ticket.id !== EXAMPLE_TICKET.id);
-  return [{ ...EXAMPLE_TICKET }, ...userTickets];
+  const savedExample = tickets.find((ticket) => ticket.id === EXAMPLE_TICKET.id);
+  return [{ ...EXAMPLE_TICKET, ...savedExample }, ...userTickets];
 }
 
 function AvatarFlower({ profile }: { profile: UserProfile }) {
@@ -193,7 +223,7 @@ function AvatarFlower({ profile }: { profile: UserProfile }) {
   );
 }
 
-function ProfileModal({ profile, onSave, onClose }: { profile: UserProfile; onSave: (profile: UserProfile) => void; onClose: () => void }) {
+function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSettings: () => void; profile: UserProfile; onSave: (profile: UserProfile) => void; onClose: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -248,6 +278,7 @@ function ProfileModal({ profile, onSave, onClose }: { profile: UserProfile; onSa
           </p>
         </div>
         {error && <p style={{ margin: "0 0 8px", fontSize: 12, color: "#D4604A" }}>{error}</p>}
+        <button className="settings-entry" onClick={onOpenSettings}><Settings size={18} /> AI 整理设置</button>
         <div className="flex gap-2">
           {profile.signedIn ? (
             <button className="flex-1 rounded-xl py-2" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 13 }} onClick={logout}>
