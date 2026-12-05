@@ -7,6 +7,7 @@ import type { Ticket, ToolboxState } from "../types";
 
 interface GardenTabProps {
   tickets: Ticket[];
+  matchingIds: Set<string>;
   toolbox: ToolboxState;
   onScan: () => void;
   onUpdateTicket: (ticket: Ticket) => void;
@@ -46,7 +47,7 @@ function GrassBlade({ x, y, h, rot }: { x: number; y: number; h: number; rot: nu
   );
 }
 
-export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTicket }: GardenTabProps) {
+export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicket, onDeleteTicket }: GardenTabProps) {
   const gardenSize = getGardenSize(tickets.length);
   const [offset, setOffset] = useState(() => ({ x: -gardenSize / 2 + 220, y: -gardenSize / 2 + 260 }));
   const [scale, setScale] = useState(1);
@@ -55,6 +56,33 @@ export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTi
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [newFlowerIdx, setNewFlowerIdx] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const viewportSize = useRef<{ width: number; height: number } | null>(null);
+  const initialCenter = useRef(tickets[tickets.length - 1]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const previous = viewportSize.current;
+      const center = initialCenter.current;
+      setOffset((current) => previous
+        ? { x: current.x + (width - previous.width) / 2, y: current.y + (height - previous.height) / 2 }
+        : { x: width / 2 - (center?.gardenX || gardenSize / 2) - 24, y: height / 2 - (center?.gardenY || gardenSize / 2) - 24 });
+      viewportSize.current = { width, height };
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+  const focusNext = () => {
+    const matches = tickets.filter((ticket) => matchingIds.has(ticket.id));
+    if (!matches.length) return;
+    const currentIndex = matches.findIndex((ticket) => ticket.id === focusedId.current);
+    const target = matches[(currentIndex + 1) % matches.length];
+    focusedId.current = target.id;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (rect) setOffset({ x: rect.width / 2 - (target.gardenX + 24) * scale, y: rect.height / 2 - (target.gardenY + 24) * scale });
+  };
+  const focusedId = useRef('');
   const prevTicketCount = useRef(tickets.length);
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStart = useRef<{ distance: number; scale: number } | null>(null);
@@ -178,8 +206,11 @@ export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTi
             <motion.div
               key={tickets[index].id}
               data-flower="true"
-              className="absolute"
-              style={{ left: flower.x, top: flower.y, cursor: "pointer" }}
+              className="absolute garden-flower"
+              role="button" tabIndex={matchingIds.has(tickets[index].id) ? 0 : -1}
+              aria-label={tickets[index].title}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedTicket(tickets[index]); } }}
+              style={{ left: flower.x, top: flower.y, cursor: "pointer", opacity: matchingIds.has(tickets[index].id) ? 1 : 0.15, pointerEvents: matchingIds.has(tickets[index].id) ? 'auto' : 'none' }}
               initial={index === newFlowerIdx ? { scale: 0, y: 20 } : { scale: flower.scale }}
               animate={{ scale: flower.scale, y: 0 }}
               transition={index === newFlowerIdx ? { type: "spring", stiffness: 200, damping: 15 } : { duration: 0 }}
@@ -194,6 +225,7 @@ export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTi
               >
                 <FlowerSVG type={flower.type} color={flower.color} size={48} rotation={flower.rotation} bloomed />
               </motion.div>
+              {tickets[index].favorite && <span className="flower-favorite" aria-label="已收藏">♥</span>}
               <svg className="absolute" style={{ left: -8, top: 0, pointerEvents: "none", width: 64, height: 64 }}>
                 <ellipse cx="10" cy="45" rx="8" ry="4" fill="#A8C5A0" transform="rotate(-25 10 45)" opacity="0.7" />
                 <ellipse cx="54" cy="48" rx="7" ry="3.5" fill="#8DB88A" transform="rotate(25 54 48)" opacity="0.7" />
@@ -226,13 +258,14 @@ export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTi
         </div>
       </div>
 
-      <div className="absolute top-4 left-4 pointer-events-none">
+      <div className="garden-hint absolute top-4 left-4 pointer-events-none">
         <span style={{ fontFamily: "'Caveat', cursive", fontSize: 14, color: "#7A9E7E", opacity: 0.8 }}>
           {tickets.length} flowers - drag and pinch to explore
         </span>
       </div>
 
-      <div className="absolute top-4 right-4 flex gap-1">
+      <div className="garden-controls absolute top-4 right-4 flex gap-1">
+        <button className="filter-chip" onClick={focusNext} disabled={!matchingIds.size}>定位记忆</button>
         <button className="rounded-full" style={zoomButtonStyle} onClick={() => setScale((current) => clampScale(current - 0.12))}>
           -
         </button>
@@ -246,6 +279,7 @@ export function GardenTab({ tickets, toolbox, onScan, onUpdateTicket, onDeleteTi
         style={{ width: 64, height: 64, background: "#7A9E7E", border: "3px solid #FDFAF6" }}
         whileHover={{ scale: 1.1, rotate: -15 }}
         whileTap={{ scale: 0.9 }}
+        aria-label="扫描并种下一朵花"
         onClick={onScan}
       >
         <ShovelIcon />
