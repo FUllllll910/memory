@@ -22,24 +22,24 @@ interface MemoryAiInput {
 }
 
 const KIND_RULES = [
-  { kind: "演出票根", tags: ["音乐", "票根"], patterns: [/concert/i, /show/i, /live/i, /music/i, /演出|音乐|演唱会/] },
-  { kind: "旅途票根", tags: ["旅行", "票根"], patterns: [/train/i, /rail/i, /flight/i, /boarding/i, /bus/i, /ticket/i, /车票|机票|旅行/] },
-  { kind: "日常小票", tags: ["日常小票", "日常"], patterns: [/receipt/i, /invoice/i, /bill/i, /order/i, /小票|收据/] },
-  { kind: "拍立得照片", tags: ["照片", "拍立得"], patterns: [/instax/i, /polaroid/i, /photo/i, /照片|拍立得/] },
-  { kind: "纪念卡片", tags: ["回忆", "纪念"], patterns: [/card/i, /postcard/i, /note/i, /明信片|卡片|来信/] },
+  { kind: "Concert ticket", tags: ["Music", "Ticket"], patterns: [/concert/i, /show/i, /live/i, /music/i, /演出|音乐|演唱会/] },
+  { kind: "Travel ticket", tags: ["Travel", "Ticket"], patterns: [/train/i, /rail/i, /flight/i, /boarding/i, /bus/i, /ticket/i, /车票|机票|旅行/] },
+  { kind: "Receipt", tags: ["Receipt", "Everyday"], patterns: [/receipt/i, /invoice/i, /bill/i, /order/i, /小票|收据/] },
+  { kind: "Instant photo", tags: ["Photo", "Instant photo"], patterns: [/instax/i, /polaroid/i, /photo/i, /照片|拍立得/] },
+  { kind: "Keepsake card", tags: ["Memories", "Keepsake"], patterns: [/card/i, /postcard/i, /note/i, /明信片|卡片|来信/] },
 ];
 
 export async function suggestMemoryMetadata(input: MemoryAiInput, settings: AiSettings, signal?: AbortSignal): Promise<MemoryAiSuggestion> {
-  if (settings.mode === 'off') throw new Error('AI 已关闭，可以继续手动编辑。');
+  if (settings.mode === 'off') throw new Error('AI is off. You can continue editing by hand.');
   try {
     const ai = getAiRequestConfig(settings);
     const imageDataUrl = input.imageDataUrl ? await shrinkImageDataUrl(input.imageDataUrl) : '';
     const payload = await requestAi({ ...input, imageDataUrl, ai }, signal);
-    if (!payload.suggestion || !Array.isArray(payload.suggestion.tags)) throw new Error('AI 返回格式不完整，请重试。');
+    if (!payload.suggestion || !Array.isArray(payload.suggestion.tags)) throw new Error('The AI response is incomplete. Please try again.');
     return payload.suggestion;
   } catch (error) {
     if (signal?.aborted) throw error;
-    return { ...createLocalSuggestion(input), warning: `${error instanceof Error ? error.message : 'AI 请求失败。'} 当前显示本地规则建议，可重试或手动编辑。` };
+    return { ...createLocalSuggestion(input), warning: `${error instanceof Error ? error.message : 'The AI request failed.'} Showing local rule-based suggestions. Try again or edit them yourself.` };
   }
 }
 
@@ -55,11 +55,11 @@ async function requestAi(body: Record<string, unknown>, signal?: AbortSignal) {
       body: JSON.stringify(body), signal: controller.signal,
     });
     const payload = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(payload?.error || `AI 服务暂不可用（${response.status}），请稍后重试。`);
-    if (!payload) throw new Error('AI 服务返回格式异常，请重试。');
+    if (!response.ok) throw new Error(payload?.error || `The AI service is unavailable (${response.status}). Please try again later.`);
+    if (!payload) throw new Error('The AI service returned an unexpected response. Please try again.');
     return payload;
   } catch (error) {
-    if (controller.signal.aborted) throw new Error('AI 请求已取消或超时，请重试。');
+    if (controller.signal.aborted) throw new Error('The AI request was canceled or timed out. Please try again.');
     throw error;
   } finally {
     window.clearTimeout(timer);
@@ -76,7 +76,7 @@ export async function testAiConnection(settings: AiSettings, signal?: AbortSigna
   canvas.width = 320;
   canvas.height = 120;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('无法生成测试图。');
+  if (!context) throw new Error('The test image could not be created.');
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, 320, 120);
   context.fillStyle = '#111111';
@@ -84,7 +84,7 @@ export async function testAiConnection(settings: AiSettings, signal?: AbortSigna
   context.textAlign = 'center';
   context.fillText(testCode, 160, 78);
   const payload = await requestAi({ action: 'test', ai, testCode, imageDataUrl: canvas.toDataURL('image/png') }, signal);
-  if (!payload.visionVerified) throw new Error('模型未通过图片识别测试，请选择支持图片输入的模型。');
+  if (!payload.visionVerified) throw new Error('The model did not pass the image test. Choose a model that supports images.');
 }
 
 function createLocalSuggestion(input: MemoryAiInput): MemoryAiSuggestion {
@@ -106,7 +106,7 @@ function createLocalSuggestion(input: MemoryAiInput): MemoryAiSuggestion {
     tags,
     note:
       input.existingNote?.trim() ||
-      `把${formatReadableDate(input.date)}的这一刻轻轻收好，让平凡的日子也有迹可循。`,
+      `A little moment from ${formatReadableDate(input.date)}, kept close for another day.`,
     visualHints: buildVisualHints(kind, input.aspect),
     source: "local",
   };
@@ -128,16 +128,16 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("图片准备失败，请重新选取。"));
+    image.onerror = () => reject(new Error("The image could not be prepared. Please choose it again."));
     image.src = src;
   });
 }
 
 function inferKindFromAspect(aspect?: number | null) {
-  if (!aspect) return { kind: "生活片刻", tags: ["回忆"], confidence: 0.48 };
-  if (aspect > 1.35) return { kind: "横版票根", tags: ["票根", "旅行"], confidence: 0.58 };
-  if (aspect < 0.78) return { kind: "小票或竖版照片", tags: ["日常小票", "日常"], confidence: 0.54 };
-  return { kind: "照片或方形纪念物", tags: ["照片", "纪念"], confidence: 0.56 };
+  if (!aspect) return { kind: "Everyday moment", tags: ["Memories"], confidence: 0.48 };
+  if (aspect > 1.35) return { kind: "Landscape ticket", tags: ["Ticket", "Travel"], confidence: 0.58 };
+  if (aspect < 0.78) return { kind: "Receipt or portrait photo", tags: ["Receipt", "Everyday"], confidence: 0.54 };
+  return { kind: "Photo or square keepsake", tags: ["Photo", "Keepsake"], confidence: 0.56 };
 }
 
 function titleFromKind(kind: string, date: string) {
@@ -146,23 +146,23 @@ function titleFromKind(kind: string, date: string) {
 }
 
 function buildVisualHints(kind: string, aspect?: number | null) {
-  const hints = [`根据文件信息推测：${kind}`];
+  const hints = [`Inferred from file information: ${kind}`];
   if (aspect) {
-    hints.push(aspect > 1 ? "横向画幅" : aspect < 1 ? "纵向画幅" : "方形画幅");
+    hints.push(aspect > 1 ? "Landscape format" : aspect < 1 ? "Portrait format" : "Square format");
   }
-  hints.push("请确认建议后再保存");
+  hints.push("Review suggestions before saving");
   return hints;
 }
 
 function formatMonthTag(date: string) {
-  return date ? date.slice(0, 7) : "日期未定";
+  return date ? date.slice(0, 7) : "Undated";
 }
 
 function formatReadableDate(date: string) {
-  if (!date) return "这一天";
+  if (!date) return "this day";
   const parsed = new Date(`${date}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return date;
-  return parsed.toLocaleDateString("zh-CN", { month: "short", day: "numeric", year: "numeric" });
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 function unique(values: string[]) {

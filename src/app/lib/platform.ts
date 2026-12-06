@@ -71,7 +71,7 @@ export async function loginWithWechatProfile(current: UserProfile): Promise<User
   if (!platform.isWechatMiniProgram()) {
     return {
       ...current,
-      nickName: current.nickName || "微信用户",
+      nickName: current.nickName || "WeChat user",
       avatarUrl: current.avatarUrl || createPreviewWechatAvatar(),
       sessionReady: false,
       signedIn: true,
@@ -84,7 +84,7 @@ export async function loginWithWechatProfile(current: UserProfile): Promise<User
 
   return {
     ...current,
-    nickName: userInfo.nickName || current.nickName || "微信用户",
+    nickName: userInfo.nickName || current.nickName || "WeChat user",
     avatarUrl: userInfo.avatarUrl || current.avatarUrl,
     sessionReady: Boolean(code),
     signedIn: true,
@@ -130,7 +130,7 @@ function wxGetUserProfile() {
 
     if (api.getUserProfile) {
       api.getUserProfile({
-        desc: "用于在记忆花园中展示你的微信头像和昵称",
+        desc: "Display your WeChat avatar and nickname in Memory Garden",
         success: (res) => resolve(res.userInfo || {}),
         fail: reject,
       });
