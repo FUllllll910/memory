@@ -1,10 +1,11 @@
+import { FlowerPicker } from "./FlowerPicker";
 import { JournalArt } from "./JournalArt";
 import { JOURNAL_STICKERS } from "../lib/stickers";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { decorationSize } from "../lib/decorations";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
-import { Heart, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Trash2, Type, Undo2, X } from "lucide-react";
+import { Heart, Check, Eraser, Minus, Pencil, Plus, RotateCcw, Trash2, Type, Undo2, X } from "./GardenIcons";
 import { motion } from "motion/react";
 import { createId } from "../lib/id";
 import type { BrushType, Ticket, TicketDecoration, ToolboxState } from "../types";
@@ -24,15 +25,16 @@ type EditSnapshot = { decorations: TicketDecoration[]; doodleUrl?: string; tags:
 
 
 const BRUSHES: { id: BrushType; name: string }[] = [
-  { id: "pencil", name: "铅笔" },
-  { id: "marker", name: "马克笔" },
-  { id: "watercolor", name: "水彩" },
-  { id: "highlighter", name: "荧光笔" },
+  { id: "pencil", name: "Pencil" },
+  { id: "marker", name: "Marker" },
+  { id: "watercolor", name: "Watercolor" },
+  { id: "highlighter", name: "Highlighter" },
 ];
 
 const BRUSH_COLORS = ["#D4A5A5", "#7A9E7E", "#B8A9C9", "#F5D37A", "#C9A882", "#A8C5A0", "#E8B4B8", "#4A3728", "#8B7355"];
 
 export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: TicketDetailProps) {
+  const [flower, setFlower] = useState({ flowerType: ticket.flowerType, flowerColor: ticket.flowerColor });
   const [favorite, setFavorite] = useState(Boolean(ticket.favorite));
   const [isEditing, setIsEditing] = useState(false);
   const [activeTool, setActiveTool] = useState<EditorTool>("brush");
@@ -56,12 +58,13 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
   const [lastPos, setLastPos] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
+    setFlower({ flowerType: ticket.flowerType, flowerColor: ticket.flowerColor });
     setNote(ticket.note || "");
     setTags(ticket.tags || []);
     setDecorations(ticket.decorations || []);
     setHistory([]);
     setSelectedDecorationId(null);
-  }, [ticket.id, ticket.note, ticket.tags, ticket.decorations]);
+  }, [ticket.id, ticket.note, ticket.tags, ticket.decorations, ticket.flowerType, ticket.flowerColor]);
 
   useEffect(() => {
     if (!isEditing || !ticket.doodleUrl || !canvasRef.current) return;
@@ -78,7 +81,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
   const saveChanges = () => {
     const canvas = canvasRef.current;
     const doodleUrl = canvas ? canvas.toDataURL("image/png") : ticket.doodleUrl;
-    onEdit?.({ ...ticket, favorite, note: note.trim() || undefined, tags, doodleUrl, decorations });
+    onEdit?.({ ...ticket, ...flower, favorite, note: note.trim() || undefined, tags, doodleUrl, decorations });
     setIsEditing(false);
     setSelectedDecorationId(null);
   };
@@ -272,7 +275,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
         exit={{ scale: 0.6, opacity: 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 25 }}
       >
-        <button className="absolute top-3 right-3 z-10 rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} aria-label="关闭详情" onClick={onClose}>
+        <button className="absolute top-3 right-3 z-10 rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} aria-label="Close memory" onClick={onClose}>
           <X size={16} color="#4A3728" />
         </button>
 
@@ -351,7 +354,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
                 setDraggingDecorationId(null);
                 setDecorationGesture(null);
               }}
-              title={isEditing ? "拖动以调整位置" : decoration.label}
+              title={isEditing ? "Drag to reposition" : decoration.label}
             >
               {decoration.imageUrl ? <img src={decoration.imageUrl} alt={decoration.label} className="w-full h-full object-contain" /> : decoration.emoji}
               {selectedDecorationId === decoration.id && (
@@ -396,21 +399,21 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
             <div>
               <h3 style={{ fontFamily: "var(--serif)", fontSize: 20, color: "#4A3728", margin: 0 }}>{ticket.title}</h3>
               <p style={{ fontSize: 12, color: "#8B7355", margin: "2px 0 0" }}>
-                {ticket.isExample ? "示例手账 · " : ""}
+                {ticket.isExample ? "Sample memory · " : ""}
                 {ticket.date}
               </p>
             </div>
             <div className="detail-actions flex gap-2">
-              <button className="icon-button" aria-label={favorite ? "取消收藏" : "收藏记忆"} aria-pressed={favorite}
+              <button className="icon-button" aria-label={favorite ? "Remove from favorites" : "Add to favorites"} aria-pressed={favorite}
                 onClick={() => { setFavorite(!favorite); if (!isEditing) onEdit?.({ ...ticket, favorite: !favorite }); }}>
                 <Heart size={18} color="#C96882" fill={favorite ? '#C96882' : 'none'} />
               </button>
               {isEditing ? (
-                <button className="rounded-full p-1.5 transition-colors" style={{ background: "#7A9E7E" }} onClick={saveChanges} title="保存">
+                <button className="rounded-full p-1.5 transition-colors" style={{ background: "#7A9E7E" }} onClick={saveChanges} title="Save">
                   <Check size={14} color="#FDFAF6" />
                 </button>
               ) : (
-                <button className="rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} onClick={() => setIsEditing(true)} title="编辑">
+                <button className="rounded-full p-1.5 transition-colors" style={{ background: "rgba(74,55,40,0.08)" }} onClick={() => setIsEditing(true)} title="Edit">
                   <Pencil size={14} color="#4A3728" />
                 </button>
               )}
@@ -419,9 +422,9 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
                   className="rounded-full p-1.5 transition-colors"
                   style={{ background: "rgba(212,96,74,0.12)" }}
                   onClick={() => {
-                    if (window.confirm("确定从花园中删除这份记忆吗？此操作无法撤销。")) onDelete(ticket.id);
+                    if (window.confirm("Delete this memory from your garden? This cannot be undone.")) onDelete(ticket.id);
                   }}
-                  title="删除"
+                  title="Delete"
                 >
                   <Trash2 size={14} color="#D4604A" />
                 </button>
@@ -429,13 +432,14 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
             </div>
           </div>
 
+          {isEditing && <FlowerPicker value={flower.flowerType} onChange={(flowerType, flowerColor) => setFlower({ flowerType, flowerColor })} />}
           {isEditing ? (
             <textarea
               className="w-full rounded-lg p-2 resize-none outline-none"
               style={{ fontFamily: "var(--serif)", fontSize: 15, color: "#4A3728", background: "#F0E8DC", border: "1px solid rgba(74,55,40,0.15)", minHeight: 48 }}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="写下这张票根背后的故事……"
+              placeholder="Write the story behind this little keepsake…"
             />
           ) : (
             note && <p style={{ fontFamily: "var(--serif)", fontSize: 15, color: "#8B7355", lineHeight: 1.5, margin: 0 }}>{note}</p>
@@ -447,7 +451,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
                 <div className="flex-1">
                   <ToolTabs activeTool={activeTool} onChange={setActiveTool} />
                 </div>
-                <button className="rounded-lg flex items-center justify-center" style={{ width: 36, background: history.length ? "#EDE6DB" : "rgba(237,230,219,0.45)" }} onClick={undo} disabled={!history.length} title="撤销">
+                <button className="rounded-lg flex items-center justify-center" style={{ width: 36, background: history.length ? "#EDE6DB" : "rgba(237,230,219,0.45)" }} onClick={undo} disabled={!history.length} title="Undo">
                   <Undo2 size={15} color={history.length ? "#4A3728" : "#C9B89A"} />
                 </button>
               </div>
@@ -458,7 +462,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
 
               {activeTool === "sticker" && (
                 <>
-                  <DecorationStrip title="纸间小物">
+                  <DecorationStrip title="Little embellishments">
                     {toolbox.userStickers.map((sticker) => (
                       <ToolButton key={sticker.id} onClick={() => addDecoration({ type: "sticker", label: sticker.name, imageUrl: sticker.imageUrl })}>
                         <img src={sticker.imageUrl} alt={sticker.name} className="w-full h-full object-contain p-1" />
@@ -481,7 +485,7 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
           {!isEditing && tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-3">
               {tags.map((tag) => (
-                <span key={tag} className="px-2 py-0.5 rounded-full" style={{ background: "#EDE6DB", fontSize: 11, color: "#8B7355", fontFamily: "'Noto Sans SC', sans-serif" }}>
+                <span key={tag} className="px-2 py-0.5 rounded-full" style={{ background: "#EDE6DB", fontSize: 11, color: "#8B7355", fontFamily: "var(--font-handwriting)" }}>
                   {tag}
                 </span>
               ))}
@@ -495,10 +499,10 @@ export function TicketDetail({ ticket, toolbox, onClose, onEdit, onDelete }: Tic
 
 function ToolTabs({ activeTool, onChange }: { activeTool: EditorTool; onChange: (tool: EditorTool) => void }) {
   const tools: { id: EditorTool; label: string; icon: React.ReactNode }[] = [
-    { id: "brush", label: "画笔", icon: <Pencil size={13} /> },
-    { id: "eraser", label: "橡皮", icon: <Eraser size={13} /> },
-    { id: "sticker", label: "贴纸", icon: <RotateCcw size={13} /> },
-    { id: "tag", label: "标签", icon: <Type size={13} /> },
+    { id: "brush", label: "Brush", icon: <Pencil size={13} /> },
+    { id: "eraser", label: "Eraser", icon: <Eraser size={13} /> },
+    { id: "sticker", label: "Stickers", icon: <RotateCcw size={13} /> },
+    { id: "tag", label: "Tags", icon: <Type size={13} /> },
   ];
 
   return (
@@ -536,8 +540,8 @@ function BrushEditor({
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between mb-2">
-        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>画笔</p>
-        <span style={{ fontSize: 11, color: "#8B7355" }}>{brushSize} 像素</span>
+        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>Brush</p>
+        <span style={{ fontSize: 11, color: "#8B7355" }}>{brushSize} px</span>
       </div>
       <div className="rounded-lg flex items-center justify-center mb-2" style={{ height: 34, background: "#FDFAF6" }}>
         <div style={{ width: 96, height: Math.max(2, brushType === "marker" ? brushSize + 2 : brushSize), borderRadius: 999, background: brushColor, opacity: brushType === "watercolor" ? 0.45 : brushType === "highlighter" ? 0.55 : 1 }} />
@@ -564,19 +568,19 @@ function EraserEditor({ eraserMode, eraserSize, onMode, onSize, onClear }: { era
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between mb-2">
-        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>橡皮</p>
-        <span style={{ fontSize: 11, color: "#8B7355" }}>{eraserSize} 像素</span>
+        <p style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355", margin: 0 }}>Eraser</p>
+        <span style={{ fontSize: 11, color: "#8B7355" }}>{eraserSize} px</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5 mb-2">
         {(["pixel", "object"] as EraserMode[]).map((mode) => (
           <button key={mode} className="rounded-lg py-1.5" style={{ background: eraserMode === mode ? "#7A9E7E" : "#FDFAF6", color: eraserMode === mode ? "#FDFAF6" : "#4A3728", fontSize: 11 }} onClick={() => onMode(mode)}>
-            {mode === "pixel" ? "擦除笔迹" : "移除整件"}
+            {mode === "pixel" ? "Erase strokes" : "Remove objects"}
           </button>
         ))}
       </div>
       <SliderRow value={eraserSize} min={6} max={48} onChange={onSize}>
         <button className="rounded-lg px-3 py-1.5" style={{ background: "#FDFAF6", color: "#8B7355", fontSize: 11 }} onClick={onClear}>
-          清空手绘笔迹
+          Clear drawing
         </button>
       </SliderRow>
     </div>
@@ -587,12 +591,12 @@ function StickerAdjuster({ decoration, onRemove }: { decoration: TicketDecoratio
   return (
     <div className="rounded-xl p-3" style={{ background: "#F0E8DC" }}>
       <div className="flex items-center justify-between">
-        <span style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355" }}>贴纸</span>
+        <span style={{ fontFamily: "var(--serif)", fontSize: 13, color: "#8B7355" }}>Stickers</span>
         <button className="rounded-lg px-2 py-1" style={{ background: "rgba(212,96,74,0.12)", color: "#D4604A", fontSize: 11 }} onClick={onRemove}>
-          移除
+          Remove
         </button>
       </div>
-      <p style={{ margin: "6px 0 0", color: "#8B7355", fontSize: 11 }}>拖动贴纸调整位置；拖动右下角圆点缩放，右上角圆点旋转。</p>
+      <p style={{ margin: "6px 0 0", color: "#8B7355", fontSize: 11 }}>Drag to move. Use the bottom-right handle to resize and the top-right handle to rotate.</p>
     </div>
   );
 }
@@ -612,10 +616,10 @@ function TagEditor({ tags, draft, onDraft, onAdd, onRemove }: { tags: string[]; 
               onAdd();
             }
           }}
-          placeholder="写一个标签"
+          placeholder="Write a tag"
         />
         <button className="rounded-lg px-3" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 12 }} onClick={onAdd}>
-          添加
+          Add
         </button>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -718,7 +722,7 @@ const stickerDeleteHandleStyle: React.CSSProperties = {
   color: "#D4604A",
   fontSize: 12,
   lineHeight: "14px",
-  fontFamily: "'Noto Sans SC', sans-serif",
+  fontFamily: "var(--font-handwriting)",
   fontWeight: 700,
   cursor: "pointer",
   touchAction: "none",

@@ -1,4 +1,5 @@
-import { Settings, Sprout, BookOpen, Layers, Plus } from "lucide-react";
+import { GardenArtwork } from "./components/BotanicalArt";
+import { Settings, Sprout, BookOpen, Layers, Plus } from "./components/GardenIcons";
 import { MemoryFilters } from "./components/MemoryFilters";
 import { AiSettingsModal } from "./components/AiSettingsModal";
 import { EMPTY_FILTERS, filterTickets } from "./lib/ticketFilters";
@@ -16,11 +17,11 @@ import type { Ticket, ToolboxState, UserProfile } from "./types";
 
 const EXAMPLE_TICKET: Ticket = {
   id: "example-ticket",
-  title: "春日散场，余音未歇",
+  title: "The music stayed with us",
   date: "2026-06-08",
   isExample: true,
-  note: "那晚的歌声还留在耳边，回家的路上，风也轻轻和着。这里是一份示例记忆，点开便可试着写下你的故事。",
-  tags: ["示例", "音乐"],
+  note: "The songs followed us home, carried on the evening breeze. This is a sample memory. Open it to try writing a story of your own.",
+  tags: ["Sample", "Music"],
   gardenX: 360,
   gardenY: 360,
   flowerType: "rose",
@@ -45,7 +46,7 @@ export default function App() {
   const matchingIds = new Set(matchingTickets.map((ticket) => ticket.id));
   const handleAiSettings = (value: AiSettings) => {
     setAiSettings(value);
-    if (!saveAiSettings(value)) setStorageError("设置暂时无法保存，本次使用仍然有效。");
+    if (!saveAiSettings(value)) setStorageError("Settings could not be saved, but remain active for this session.");
   };
   const [profileOpen, setProfileOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -61,21 +62,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setStorageError(saveTickets(tickets) ? "" : "设备存储已满或暂不可用，请先导出备份，再收录新的记忆。");
+    setStorageError(saveTickets(tickets) ? "" : "Device storage is full or unavailable. Export a backup before adding more memories.");
   }, [tickets]);
 
   useEffect(() => {
-    setStorageError(saveToolbox(toolbox) ? "" : "素材保存失败，请移除不用的素材或导出备份。");
+    setStorageError(saveToolbox(toolbox) ? "" : "Materials could not be saved. Remove unused items or export a backup.");
   }, [toolbox]);
 
   useEffect(() => {
-    setStorageError(saveProfile(profile) ? "" : "个人信息未能保存，刷新后可能需要重新登录。");
+    setStorageError(saveProfile(profile) ? "" : "Your profile could not be saved. You may need to sign in again after refreshing.");
   }, [profile]);
 
   const handleClearLocalData = () => {
-    if (!window.confirm("确定清空此设备上的记忆、素材和个人信息吗？此操作无法撤销，请先导出备份。")) return;
+    if (!window.confirm("Clear all memories, materials and profile information on this device? This cannot be undone. Please export a backup first.")) return;
     if (!clearLocalUserData()) {
-      setStorageError("暂时无法清空数据，请释放设备空间后重试。");
+      setStorageError("Data could not be cleared. Free up some storage and try again.");
       return;
     }
     setAiSettings({ ...DEFAULT_AI_SETTINGS });
@@ -104,31 +105,31 @@ export default function App() {
     setTickets((prev) => prev.filter((ticket) => ticket.id !== ticketId));
   };
 
-  const navItems: { id: TabId; label: string; icon: typeof Sprout }[] = [
-    { id: "garden", label: "一隅花园", icon: Sprout },
-    { id: "vine", label: "岁月成册", icon: BookOpen },
-    { id: "toolbox", label: "拾光小筑", icon: Layers },
+  const navItems: { id: TabId; label: string; art: "rose" | "album" | "wateringCan" }[] = [
+    { id: "garden", label: "The garden", art: "rose" },
+    { id: "vine", label: "The journal", art: "album" },
+    { id: "toolbox", label: "The studio", art: "wateringCan" },
   ];
-  const profileLabel = profile.signedIn ? profile.nickName || "微信用户" : "未登录";
+  const profileLabel = profile.signedIn ? profile.nickName || "WeChat user" : "Guest";
 
   return (
     <div
       className="app-shell flex flex-col w-full h-full"
-      style={{ fontFamily: "'Noto Sans SC', sans-serif", background: "#F7F3EE", margin: "0 auto", position: "relative" }}
+      style={{ fontFamily: "var(--font-handwriting)", background: "#F7F3EE", margin: "0 auto", position: "relative" }}
     >
       <div
         className="app-header flex-shrink-0 flex items-center justify-between px-5"
         style={{ height: 56, background: "rgba(247,243,238,0.95)", backdropFilter: "blur(8px)" }}
       >
-        <div className="brand-lockup"><span className="brand-seal"><Sprout size={25} strokeWidth={1.3} /></span><div><span className="app-brand">记忆花园</span><span className="brand-caption">把日子，种成花。</span></div></div>
+        <div className="brand-lockup"><span className="brand-seal"><GardenArtwork name="rose" size={45} /></span><div><span className="app-brand">Memory Garden</span><span className="brand-caption">Let your days bloom.</span></div></div>
         <div className="flex items-center gap-2">
-          <button className="header-new" onClick={() => setScanning(true)}><Plus size={16} /> 收录一刻</button><button className="icon-button header-settings" aria-label="打开整理设置" onClick={() => setSettingsOpen(true)}><Settings size={19} /></button>
+          <button className="header-new" onClick={() => setScanning(true)}><Plus size={16} /> Keep a moment</button><button className="icon-button header-settings" aria-label="Open AI settings" onClick={() => setSettingsOpen(true)}><Settings size={19} /></button>
           <span className="truncate" style={{ fontSize: 11, color: "#8B7355", maxWidth: 96 }}>{profileLabel}</span>
           <button
             className="rounded-full flex items-center justify-center"
             style={{ width: 28, height: 28, background: "rgba(122,158,126,0.15)", border: "1px solid rgba(122,158,126,0.25)" }}
             onClick={() => setProfileOpen(true)}
-            title={profile.signedIn ? profile.nickName || "微信用户" : "微信登录"}
+            title={profile.signedIn ? profile.nickName || "WeChat user" : "WeChat sign-in"}
           >
             <AvatarFlower profile={profile} />
           </button>
@@ -178,12 +179,12 @@ export default function App() {
             onClick={() => setActiveTab(item.id)}
           >
             <motion.span style={{ fontSize: 22 }} animate={{ scale: activeTab === item.id ? 1.2 : 1 }} transition={{ type: "spring", stiffness: 400, damping: 20 }}>
-              <item.icon size={23} strokeWidth={1.4} />
+              <GardenArtwork name={item.art} size={30} />
             </motion.span>
             <span
               style={{
                 fontSize: 11,
-                fontFamily: "'Noto Sans SC', sans-serif",
+                fontFamily: "var(--font-handwriting)",
                 color: activeTab === item.id ? "#7A9E7E" : "#8B7355",
                 fontWeight: activeTab === item.id ? 500 : 400,
               }}
@@ -206,28 +207,19 @@ function normalizeInitialTickets(tickets: Ticket[]) {
   const userTickets = tickets.filter((ticket) => !oldSeedIds.has(ticket.id) && ticket.id !== EXAMPLE_TICKET.id);
   const savedExample = tickets.find((ticket) => ticket.id === EXAMPLE_TICKET.id);
   const example = { ...EXAMPLE_TICKET, ...savedExample };
-  // Only migrate the original sample copy; preserve anything the user edited.
-  if (example.title === "Example: Spring Concert") example.title = EXAMPLE_TICKET.title;
-  if (example.note === "Tap this flower to preview how a scanned ticket opens and how editing works.") example.note = EXAMPLE_TICKET.note;
-  if (example.tags?.join(",") === "example,music") example.tags = EXAMPLE_TICKET.tags;
+  // Only translate known, unchanged sample fields. User-written memories stay untouched.
+  if (["Example: Spring Concert", "春日散场，余音未歇"].includes(example.title)) example.title = EXAMPLE_TICKET.title;
+  if (["Tap this flower to preview how a scanned ticket opens and how editing works.", "那晚的歌声还留在耳边，回家的路上，风也轻轻和着。这里是一份示例记忆，点开便可试着写下你的故事。"].includes(example.note || '')) example.note = EXAMPLE_TICKET.note;
+  if (["example,music", "示例,音乐"].includes(example.tags?.join(",") || '')) example.tags = EXAMPLE_TICKET.tags;
   return [example, ...userTickets];
 }
 
 function AvatarFlower({ profile }: { profile: UserProfile }) {
   if (profile.avatarUrl) {
-    return <img src={profile.avatarUrl} alt={profile.nickName || "微信头像"} className="w-full h-full rounded-full object-cover" />;
+    return <img src={profile.avatarUrl} alt={profile.nickName || "WeChat avatar"} className="w-full h-full rounded-full object-cover" />;
   }
 
-  return (
-    <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
-      <circle cx="14" cy="14" r="13" fill={profile.signedIn ? "#7A9E7E" : "#FDFAF6"} />
-      <circle cx="14" cy="9" r="4" fill="#D4708A" />
-      <circle cx="9" cy="14" r="4" fill="#E8B4B8" />
-      <circle cx="19" cy="14" r="4" fill="#C96882" />
-      <circle cx="14" cy="19" r="4" fill="#D4A5A5" />
-      <circle cx="14" cy="14" r="3" fill="#F5D37A" />
-    </svg>
-  );
+  return <GardenArtwork name="daisy" size={22} />;
 }
 
 function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSettings: () => void; profile: UserProfile; onSave: (profile: UserProfile) => void; onClose: () => void }) {
@@ -241,7 +233,7 @@ function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSett
       onSave(await loginWithWechatProfile(profile));
       onClose();
     } catch {
-      setError("微信授权未完成，请稍后再试。");
+      setError("WeChat authorization was not completed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -275,29 +267,29 @@ function ProfileModal({ profile, onSave, onClose, onOpenSettings }: { onOpenSett
             <AvatarFlower profile={profile} />
           </div>
           <div>
-            <p style={{ fontFamily: "var(--serif)", fontSize: 18, color: "#4A3728", margin: 0 }}>{profile.signedIn ? profile.nickName || "微信用户" : "微信登录"}</p>
-            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>{profile.sessionReady ? "微信会话已准备" : "记忆暂存于此设备"}</p>
+            <p style={{ fontFamily: "var(--serif)", fontSize: 18, color: "#4A3728", margin: 0 }}>{profile.signedIn ? profile.nickName || "WeChat user" : "WeChat sign-in"}</p>
+            <p style={{ fontSize: 11, color: "#8B7355", margin: 0 }}>{profile.sessionReady ? "WeChat session ready" : "Memories are saved on this device"}</p>
           </div>
         </div>
         <div className="rounded-xl px-3 py-2 mb-3" style={profileFieldStyle}>
           <p style={{ margin: 0, fontSize: 12, color: "#8B7355", lineHeight: 1.6 }}>
-            {platform.isWechatMiniProgram() ? "授权后可使用微信头像和昵称。记忆仍保存在当前设备，尚不支持跨设备同步。" : "网页版暂不支持真实微信登录。可体验访客资料，记忆仅保存在当前设备。"}
+            {platform.isWechatMiniProgram() ? "Authorize WeChat to use your avatar and nickname. Memories stay on this device; cross-device sync is not available yet." : "WeChat sign-in is not available on the web. You can try a guest profile; memories stay on this device."}
           </p>
         </div>
         {error && <p style={{ margin: "0 0 8px", fontSize: 12, color: "#D4604A" }}>{error}</p>}
-        <button className="settings-entry" onClick={onOpenSettings}><Settings size={18} /> AI 整理设置</button>
+        <button className="settings-entry" onClick={onOpenSettings}><Settings size={18} /> AI settings</button>
         <div className="flex gap-2">
           {profile.signedIn ? (
             <button className="flex-1 rounded-xl py-2" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 13 }} onClick={logout}>
-              退出
+              Sign out
             </button>
           ) : (
             <button className="flex-1 rounded-xl py-2" style={{ background: "#EDE6DB", color: "#8B7355", fontSize: 13 }} onClick={onClose}>
-              取消
+              Cancel
             </button>
           )}
           <button className="flex-1 rounded-xl py-2" style={{ background: "#7A9E7E", color: "#FDFAF6", fontSize: 13, opacity: loading ? 0.65 : 1 }} onClick={login} disabled={loading}>
-            {loading ? "正在准备…" : platform.isWechatMiniProgram() ? "微信授权" : "体验访客资料"}
+            {loading ? "Getting ready…" : platform.isWechatMiniProgram() ? "Authorize WeChat" : "Try a guest profile"}
           </button>
         </div>
       </motion.div>

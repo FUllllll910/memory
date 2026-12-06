@@ -34,7 +34,7 @@ export function saveAiSettings(settings: AiSettings) {
 
 export function getAiRequestConfig(settings: AiSettings) {
   if (settings.mode !== 'custom') return undefined;
-  if (!settings.apiKey.trim()) throw new Error('请在设置中输入 API Key。本次刷新后需要重新填写。');
-  if (!settings.model.trim()) throw new Error('请在设置中填写支持图片输入的模型名称。');
+  if (!settings.apiKey.trim()) throw new Error('Enter an API key in settings. You need to enter it again after refreshing.');
+  if (!settings.model.trim()) throw new Error('Enter the name of a model that supports images in settings.');
   return { provider: settings.provider, model: settings.model.trim(), apiKey: settings.apiKey.trim() };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, X } from 'lucide-react';
+import { Eye, EyeOff, X } from './GardenIcons';
 import { AI_PROVIDERS, getAiRequestConfig, type AiProvider, type AiSettings } from '../lib/aiSettings';
 import { testAiConnection } from '../lib/aiOrganizer';
 
@@ -7,6 +7,8 @@ interface Props { settings: AiSettings; onSave: (value: AiSettings) => void; onC
 
 export function AiSettingsModal({ settings, onSave, onClose }: Props) {
   const [draft, setDraft] = useState({ ...settings });
+  const [customModel, setCustomModel] = useState(() => !AI_PROVIDERS[settings.provider].models.includes(settings.model));
+  const provider = AI_PROVIDERS[draft.provider];
   const [visible, setVisible] = useState(false);
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState('');
@@ -31,16 +33,16 @@ export function AiSettingsModal({ settings, onSave, onClose }: Props) {
     try {
       getAiRequestConfig(draft);
       await testAiConnection(draft, current.signal);
-      if (!current.signal.aborted) setStatus('连接成功，模型已通过测试图的内容识别。');
+      if (!current.signal.aborted) setStatus('Connected. The model correctly read the test image.');
     } catch (error) {
-      if (!current.signal.aborted) setStatus(error instanceof Error ? error.message : '连接失败，请重试。');
+      if (!current.signal.aborted) setStatus(error instanceof Error ? error.message : 'Could not connect. Please try again.');
     } finally {
       if (!current.signal.aborted) setTesting(false);
     }
   };
   const save = () => {
     if (draft.mode === 'custom' && !draft.model.trim()) {
-      setStatus('请填写模型名称。');
+      setStatus('Please enter a model name.');
       return;
     }
     onSave(draft);
@@ -52,50 +54,62 @@ export function AiSettingsModal({ settings, onSave, onClose }: Props) {
         onKeyDown={(event) => {
           if (event.key === 'Escape') onClose();
           if (event.key !== 'Tab') return;
-          const elements = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input, select');
+          const elements = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, a[href]');
           const first = elements[0]; const last = elements[elements.length - 1];
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
           if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }}>
-        <header className="settings-heading"><div><h2 id="ai-settings-title">AI 整理设置</h2><p>为你的记忆选择整理方式</p></div>
-          <button ref={closeRef} className="icon-button" aria-label="关闭设置" onClick={onClose}><X size={20} /></button>
+        <header className="settings-heading"><div><h2 id="ai-settings-title">AI settings</h2><p>Choose a little help for your memories</p></div>
+          <button ref={closeRef} className="icon-button" aria-label="Close settings" onClick={onClose}><X size={20} /></button>
         </header>
         <div className="settings-body">
-          <label className="settings-field">使用方式
+          <label className="settings-field">How to organize
             <select value={draft.mode} onChange={(event) => change({ mode: event.target.value as AiSettings['mode'] })}>
-              <option value="default">网站默认服务</option><option value="custom">使用我的接口密钥</option><option value="off">关闭 AI</option>
+              <option value="default">Use the website service</option><option value="custom">Use my own API key</option><option value="off">Turn AI off</option>
             </select>
           </label>
-          {draft.mode === 'default' && <p className="settings-note">点击「识别并推荐」 时使用网站配置的模型。服务不可用时会显示原因，并提供标注为「本地建议」 的本地规则建议。</p>}
-          {draft.mode === 'off' && <p className="settings-note">关闭后，可手动填写标题、标签和回忆。</p>}
+          {draft.mode === 'default' && <p className="settings-note">Suggest details uses the website model. If it is unavailable, a reason is shown with clearly labeled local suggestions.</p>}
+          {draft.mode === 'off' && <p className="settings-note">With AI off, you can write titles, tags and notes yourself.</p>}
           {draft.mode === 'custom' && <>
-            <label className="settings-field">服务商与区域
+            <label className="settings-field">Provider and region
               <select value={draft.provider} onChange={(event) => {
                 const provider = event.target.value as AiProvider;
+                setCustomModel(false);
+                setVisible(false);
                 change({ provider, model: AI_PROVIDERS[provider].models[0], apiKey: '' });
               }}>
                 {Object.entries(AI_PROVIDERS).map(([id, provider]) => <option key={id} value={id}>{provider.label}</option>)}
               </select>
             </label>
-            <label className="settings-field">视觉模型
-              <input list="vision-models" value={draft.model} maxLength={120} placeholder="选择或输入模型名称" onChange={(event) => change({ model: event.target.value })} />
-              <datalist id="vision-models">{AI_PROVIDERS[draft.provider].models.map((model) => <option key={model} value={model} />)}</datalist>
+            <label className="settings-field">Vision model
+              <select value={customModel ? '__custom__' : draft.model} onChange={(event) => {
+                const custom = event.target.value === '__custom__';
+                setCustomModel(custom);
+                change({ model: custom ? '' : event.target.value });
+              }}>
+                {provider.models.map(model => <option key={model} value={model}>{model}</option>)}
+                <option value="__custom__">Enter a different model…</option>
+              </select>
             </label>
-            <p className="settings-note">模型需要支持图片输入。API Key 的区域与所选服务商区域须一致。</p>
-            <label className="settings-field">接口密钥（API Key）
+            {customModel && <label className="settings-field">Custom vision model ID
+              <input value={draft.model} maxLength={120} spellCheck={false} autoComplete="off" placeholder="Full model ID from your provider" onChange={(event) => change({ model: event.target.value })} />
+            </label>}
+            <p className="settings-note">{provider.note} <a href={provider.docsUrl} target="_blank" rel="noreferrer">Model guide</a></p>
+            <p className="settings-note">Choose an image-capable model, then use Test image recognition to check your key and model together.</p>
+            <label className="settings-field">API key
               <div className="key-input"><input type={visible ? 'text' : 'password'} value={draft.apiKey} autoComplete="off" spellCheck={false} maxLength={1024}
-                placeholder="仅本次会话使用" onChange={(event) => change({ apiKey: event.target.value })} />
-                <button type="button" className="icon-button" aria-label={visible ? '隐藏密钥' : '显示密钥'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                placeholder="For this session only" onChange={(event) => change({ apiKey: event.target.value })} />
+                <button type="button" className="icon-button" aria-label={visible ? 'Hide key' : 'Show key'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
             </label>
-            <button className="text-button" onClick={() => { change({ apiKey: '' }); onSave({ ...draft, apiKey: '' }); }}>清除已保存的会话密钥</button>
-            <p className="settings-note">密钥仅保留在当前页面内存中，刷新即清除。点击「识别并推荐」 时，扫描图和密钥经本站后端发送至所选服务商。测试识别会发送一张生成的测试图，可能产生少量调用费用。</p>
+            <button className="text-button" onClick={() => { change({ apiKey: '' }); onSave({ ...draft, apiKey: '' }); }}>Clear the session key</button>
+            <p className="settings-note">Your key stays in page memory and clears on refresh. Suggest details sends the image and key through our backend to your provider. Testing sends a generated image and may incur a small API charge.</p>
           </>}
           {status && <p className="settings-status" role="status">{status}</p>}
         </div>
         <footer className="settings-actions">
-          {draft.mode !== 'off' && <button className="secondary-button" disabled={testing || (draft.mode === 'custom' && !draft.apiKey.trim())} onClick={test}>{testing ? '正在验证…' : '测试图片识别'}</button>}
-          <button className="primary-button" onClick={save}>保存设置</button>
+          {draft.mode !== 'off' && <button className="secondary-button" disabled={testing || (draft.mode === 'custom' && !draft.apiKey.trim())} onClick={test}>{testing ? 'Testing…' : 'Test image recognition'}</button>}
+          <button className="primary-button" onClick={save}>Save settings</button>
         </footer>
       </section>
     </div>

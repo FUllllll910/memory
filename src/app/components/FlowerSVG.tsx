@@ -1,6 +1,19 @@
+import roseArt from "../../assets/garden/rose.svg?raw";
+import daisyArt from "../../assets/garden/daisy.svg?raw";
+import sunflowerArt from "../../assets/garden/sunflower.svg?raw";
+import poppyArt from "../../assets/garden/poppy.svg?raw";
+import bluebellArt from "../../assets/garden/bluebell.svg?raw";
+import peonyArt from "../../assets/garden/peony.svg?raw";
+import asterArt from "../../assets/garden/aster.svg?raw";
+import orchidArt from "../../assets/garden/orchid.svg?raw";
+import pansyArt from "../../assets/garden/pansy.svg?raw";
+import hydrangeaArt from "../../assets/garden/hydrangea.svg?raw";
+import magnoliaArt from "../../assets/garden/magnolia.svg?raw";
+import lotusArt from "../../assets/garden/lotus.svg?raw";
+import anemoneArt from "../../assets/garden/anemone.svg?raw";
 import React from "react";
 
-export type FlowerType = "daisy" | "tulip" | "sunflower" | "rose" | "poppy" | "lavender" | "cosmos" | "bluebell";
+export type FlowerType = "daisy" | "tulip" | "sunflower" | "rose" | "poppy" | "lavender" | "cosmos" | "bluebell" | "peony" | "aster" | "orchid" | "pansy" | "hydrangea" | "magnolia" | "lotus" | "anemone";
 
 interface FlowerSVGProps {
   type: FlowerType;
@@ -11,6 +24,21 @@ interface FlowerSVGProps {
 }
 
 export function FlowerSVG({ type, color, size = 48, rotation = 0, bloomed = true }: FlowerSVGProps) {
+  const stock = ({ rose: roseArt, daisy: daisyArt, sunflower: sunflowerArt, poppy: poppyArt, bluebell: bluebellArt, peony: peonyArt, aster: asterArt, orchid: orchidArt, pansy: pansyArt, hydrangea: hydrangeaArt, magnolia: magnoliaArt, lotus: lotusArt, anemone: anemoneArt } as Partial<Record<FlowerType, string>>)[type];
+  if (stock && bloomed) {
+    // Preserve a user's saved flower color while retaining the artwork's layered shading.
+    const target = /^#[0-9a-f]{6}$/i.test(color) ? color : '#d4708a';
+    const rgb = [1, 3, 5].map(i => parseInt(target.slice(i, i + 2), 16));
+    const keepOriginalPalette = ['peony', 'aster', 'orchid', 'pansy', 'hydrangea', 'magnolia', 'lotus', 'anemone'].includes(type) && color.toLowerCase() === FLOWER_COLORS[type][0].toLowerCase();
+    const recolored = keepOriginalPalette ? stock : stock.replace(/#[0-9a-f]{6}/gi, hex => {
+      const base = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      if ((type === 'daisy' && base[0] > 250 && base[1] < 230) || (type === 'bluebell' && base[0] > 220)) return hex;
+      const light = (Math.max(...base) + Math.min(...base)) / 510;
+      const blend = Math.max(-0.2, Math.min(0.65, (light - 0.62) * 1.8));
+      return '#' + rgb.map(v => Math.round(blend > 0 ? v + (255-v)*blend : v*(1+blend)).toString(16).padStart(2,'0')).join('');
+    });
+    return <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(recolored)}`} alt="" aria-hidden="true" draggable={false} width={size} height={size} style={{ transform: `rotate(${rotation}deg)`, objectFit: 'contain' }} />;
+  }
   const s = size;
   const style = { transform: `rotate(${rotation}deg)`, transformOrigin: "center bottom" };
 
@@ -141,7 +169,7 @@ export function FlowerSVG({ type, color, size = 48, rotation = 0, bloomed = true
   }
 }
 
-export const FLOWER_TYPES: FlowerType[] = ["daisy", "tulip", "sunflower", "rose", "poppy", "lavender", "cosmos", "bluebell"];
+export const FLOWER_TYPES: FlowerType[] = ["daisy", "tulip", "sunflower", "rose", "poppy", "lavender", "cosmos", "bluebell", "peony", "aster", "orchid", "pansy", "hydrangea", "magnolia", "lotus", "anemone"];
 
 export const FLOWER_COLORS: Record<FlowerType, string[]> = {
   daisy: ["#F5E6D3", "#FAD7B5", "#F2C9A0", "#EBD5C2"],
@@ -151,5 +179,13 @@ export const FLOWER_COLORS: Record<FlowerType, string[]> = {
   poppy: ["#D4604A", "#E07055", "#C85848", "#D86850"],
   lavender: ["#B8A9C9", "#A898BE", "#C4B2D0", "#9E8AB8"],
   cosmos: ["#E8B4B8", "#F2C9D4", "#D4A5C4", "#F0B7A4"],
+  peony: ["#D59CAD"],
+  aster: ["#AD98D6"],
+  orchid: ["#D695C9"],
+  pansy: ["#B192CF"],
+  hydrangea: ["#90ADE0"],
+  magnolia: ["#F3E3C4"],
+  lotus: ["#D9A0CD"],
+  anemone: ["#EEE0BD"],
   bluebell: ["#91A9D8", "#A8BCE6", "#8EA4C8", "#B8A9C9"],
 };
