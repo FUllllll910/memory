@@ -1,1 +1,7 @@
-/* Fonts are linked from index.html so the main CSS remains WeChat web-view friendly. */
+/* Restore the original Caveat handwriting across the English journal. */
+:root {
+  --font-handwriting: 'Caveat', 'Noto Sans SC', cursive;
+}
+body, button, input, textarea, select, option {
+  font-family: var(--font-handwriting);
+}
