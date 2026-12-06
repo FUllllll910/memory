@@ -1,4 +1,6 @@
-import { ArrowUpRight, Plus, Sprout, BookOpen, Heart, Move, ScanLine } from "lucide-react";
+import { MeadowBackdrop } from "./MeadowBackdrop";
+import { GardenArtwork } from "./BotanicalArt";
+import { ArrowUpRight, Plus, Sprout, BookOpen, Heart, Move, ScanLine } from "./GardenIcons";
 import { JournalArt } from "./JournalArt";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -34,19 +36,6 @@ function getFlowerPositions(tickets: Ticket[]): FlowerPosition[] {
     type: ticket.flowerType,
     color: ticket.flowerColor,
   }));
-}
-
-function GrassBlade({ x, y, h, rot }: { x: number; y: number; h: number; rot: number }) {
-  return (
-    <path
-      d={`M${x} ${y} Q${x + rot * 3} ${y - h * 0.6} ${x + rot * 5} ${y - h}`}
-      stroke="#A8C5A0"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      fill="none"
-      opacity="0.6"
-    />
-  );
 }
 
 export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicket, onDeleteTicket }: GardenTabProps) {
@@ -156,23 +145,18 @@ export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicke
   }, []);
 
   const flowerPositions = getFlowerPositions(tickets);
-  const grassBlades = Array.from({ length: 120 }, (_, i) => ({
-    id: i,
-    x: (i * 137.5) % gardenSize,
-    y: (i * 89.3) % gardenSize,
-    h: 12 + (i % 5) * 4,
-    rot: ((i % 3) - 1) * 0.7,
-  }));
+
 
   const personal = tickets.filter(ticket => !ticket.isExample);
   const recent = [...tickets].filter(ticket => matchingIds.has(ticket.id)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   return (
     <div className="journal-page garden-page">
-      <header className="page-heading"><div><p className="eyebrow">生活有迹 · 草木有情</p><h1>留一隅，安放好时光。</h1><p className="page-description">一张票根，一段远行，一个舍不得忘记的瞬间。</p></div><div className="heading-stamp">私藏<br/>日常</div></header>
+      <header className="page-heading"><div><p className="eyebrow">Little moments, gently rooted</p><h1>A little place for lovely days.</h1><p className="page-description">A ticket, a journey, a moment you wish would stay.</p></div><GardenArtwork name="rose" size={70} className="heading-art" /></header>
       <div className="garden-layout">
-      <section className="garden-sheet" aria-label="我的记忆花园">
-      <div className="sheet-heading"><div><Sprout size={18} /><span>我的小小花园</span></div><span>{personal.length ? `已收录 ${personal.length} 段时光` : '从第一份珍藏开始'}</span></div>
+      <section className="garden-sheet" aria-label="My memory garden">
+      <div className="sheet-heading"><div><GardenArtwork name="daisy" size={26} /><span>My little garden</span></div><span>{personal.length ? `${personal.length} ${personal.length === 1 ? "moment" : "moments"} planted` : 'A new story begins here'}</span></div>
       <div className="garden-canvas relative overflow-hidden select-none">
+
       <div
         ref={containerRef}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
@@ -185,6 +169,7 @@ export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicke
       >
         <div
           style={{
+            position: "relative",
             width: gardenSize,
             height: gardenSize,
             transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
@@ -192,21 +177,16 @@ export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicke
             willChange: "transform",
           }}
         >
-          <svg className="absolute" style={{ left: 0, top: 0, width: gardenSize, height: gardenSize, pointerEvents: "none" }}>
-            {grassBlades.map((blade) => (
-              <GrassBlade key={blade.id} x={blade.x} y={blade.y} h={blade.h} rot={blade.rot} />
-            ))}
-            {Array.from({ length: 70 }, (_, i) => (
-              <circle key={i} cx={(i * 193) % gardenSize} cy={(i * 271) % gardenSize} r={1.5} fill="#98B890" opacity="0.4" />
-            ))}
-          </svg>
+
+
+          <MeadowBackdrop size={gardenSize} />
 
           {tickets.length === 0 && (
             <div className="absolute" style={{ left: "50%", top: "45%", transform: "translate(-50%, -50%)" }}>
               <div className="text-center" style={{ fontFamily: "var(--serif)", color: "#7A9E7E" }}>
-                <Sprout size={48} strokeWidth={1} style={{ margin: "auto" }} />
-                <p style={{ fontSize: 18 }}>让第一份记忆，在这里生根</p>
-                <p style={{ fontSize: 14, opacity: 0.7, marginTop: 4 }}>拍下票根或照片，留住此刻的心情</p>
+                <GardenArtwork name="rose" size={64} />
+                <p style={{ fontSize: 18 }}>Let your first memory take root</p>
+                <p style={{ fontSize: 14, opacity: 0.7, marginTop: 4 }}>Save a ticket or a photo, and the feeling that came with it.</p>
               </div>
             </div>
           )}
@@ -234,12 +214,9 @@ export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicke
               >
                 <FlowerSVG type={flower.type} color={flower.color} size={72} rotation={flower.rotation} bloomed />
               </motion.div>
-              {tickets[index].favorite && <span className="flower-favorite" aria-label="已收藏"><Heart size={14} fill="currentColor" /></span>}
+              {tickets[index].favorite && <span className="flower-favorite" aria-label="Saved to favorites"><Heart size={14} fill="currentColor" /></span>}
               <span className="garden-flower-label">{tickets[index].title}</span>
-              <svg className="absolute" style={{ left: -8, top: 0, pointerEvents: "none", width: 64, height: 64 }}>
-                <ellipse cx="10" cy="45" rx="8" ry="4" fill="#A8C5A0" transform="rotate(-25 10 45)" opacity="0.7" />
-                <ellipse cx="54" cy="48" rx="7" ry="3.5" fill="#8DB88A" transform="rotate(25 54 48)" opacity="0.7" />
-              </svg>
+
             </motion.div>
           ))}
 
@@ -270,46 +247,46 @@ export function GardenTab({ matchingIds, tickets, toolbox, onScan, onUpdateTicke
 
       <div className="garden-hint absolute pointer-events-none">
         <span className="canvas-instruction">
-          <Move size={12} /> 拖动漫游 · 双指缩放
+          <Move size={12} /> Drag to wander · Pinch to zoom
         </span>
       </div>
 
       <div className="garden-controls absolute top-4 right-4 flex gap-1">
-        <button className="filter-chip" onClick={focusNext} disabled={!matchingIds.size}>定位记忆</button>
-        <button aria-label="缩小花园" className="rounded-full" style={zoomButtonStyle} onClick={() => setScale((current) => clampScale(current - 0.12))}>
+        <button className="filter-chip" onClick={focusNext} disabled={!matchingIds.size}>Find a memory</button>
+        <button aria-label="Zoom out" className="rounded-full" style={zoomButtonStyle} onClick={() => setScale((current) => clampScale(current - 0.12))}>
           -
         </button>
-        <button aria-label="放大花园" className="rounded-full" style={zoomButtonStyle} onClick={() => setScale((current) => clampScale(current + 0.12))}>
+        <button aria-label="Zoom in" className="rounded-full" style={zoomButtonStyle} onClick={() => setScale((current) => clampScale(current + 0.12))}>
           +
         </button>
       </div>
 
       <motion.button
         className="absolute bottom-6 right-6 rounded-full shadow-lg flex items-center justify-center"
-        style={{ width: 64, height: 64, background: "#7A9E7E", border: "3px solid #FDFAF6" }}
+        style={{ width: 64, height: 64, background: "#FDFAF6", border: "3px solid #FFFFFF" }}
         whileHover={{ scale: 1.1, rotate: -15 }}
         whileTap={{ scale: 0.9 }}
-        aria-label="扫描并种下一朵花"
+        aria-label="Add a memory and plant a flower"
         onClick={onScan}
       >
-        <Plus size={26} strokeWidth={1.4} />
+        <GardenArtwork name="wateringCan" size={40} />
       </motion.button>
 
       </div>
-      <div className="sheet-footer"><span><span className="status-dot" /> 每一朵花，都是一段被珍藏的日子</span><button onClick={onScan}>收录新记忆 <ArrowUpRight size={15} /></button></div>
+      <div className="sheet-footer"><span><span className="status-dot" /> 16 flower varieties · A meadow of memories</span><button onClick={onScan}>Add a memory <ArrowUpRight size={15} /></button></div>
       </section>
       <aside className="garden-sidebar">
-        <section className="invitation-card"><p className="eyebrow">写给平凡的一天</p><h2>值得记住的，<br/>不必是大事。</h2><JournalArt className="journal-art" /><p>把散落在抽屉里的小小纪念，<br/>放进四季都在的花园。</p><button className="ink-button" onClick={onScan}><ScanLine size={17} /> 收录一段时光 <ArrowUpRight size={16} /></button></section>
-        <div className="memory-counts"><div><BookOpen size={17} /><strong>{personal.length}</strong><span>份珍藏</span></div><div><Heart size={17} /><strong>{personal.filter(t => t.favorite).length}</strong><span>份心头好</span></div></div>
+        <section className="invitation-card"><p className="eyebrow">An ode to ordinary days</p><h2>Little things,<br/>lovingly kept.</h2><JournalArt className="journal-art" /><p>The little keepsakes from your drawers,<br/>at home in a garden of their own.</p><button className="ink-button" onClick={onScan}><ScanLine size={17} /> Keep a moment <ArrowUpRight size={16} /></button></section>
+        <div className="memory-counts"><div><BookOpen size={17} /><strong>{personal.length}</strong><span>memories</span></div><div><Heart size={17} /><strong>{personal.filter(t => t.favorite).length}</strong><span>favorites</span></div></div>
       </aside>
       </div>
-      <section className="recent-section"><div className="section-title"><div><span className="eyebrow">翻开一页</span><h2>近日拾光</h2></div><span>让记忆，有处可寻</span></div>
+      <section className="recent-section"><div className="section-title"><div><span className="eyebrow">Turn a page</span><h2>Recently gathered</h2></div><span>Always a little closer</span></div>
         <div className="recent-grid">{recent.map(ticket => <button className="recent-card" key={ticket.id} onClick={() => setSelectedTicket(ticket)}>
-          <div className="recent-picture">{ticket.imageUrl ? <img src={ticket.imageUrl} alt="" /> : <JournalArt />}</div><div><span className="card-date">{ticket.isExample ? '示例手账' : ticket.date.replaceAll('-', ' / ')}</span><h3>{ticket.title}</h3><p>{ticket.note || '有些心情，等你慢慢写下。'}</p></div><ArrowUpRight size={18} /></button>)}
-          <button className="add-memory-card" onClick={onScan}><Plus size={23} strokeWidth={1.2} /><span>下一页，留给新的故事</span><small>拍照或从相册导入</small></button>
+          <div className="recent-picture">{ticket.imageUrl ? <img src={ticket.imageUrl} alt="" /> : <JournalArt />}</div><div><span className="card-date">{ticket.isExample ? 'Sample memory' : ticket.date.replaceAll('-', ' / ')}</span><h3>{ticket.title}</h3><p>{ticket.note || 'A few words, whenever you feel ready.'}</p></div><ArrowUpRight size={18} /></button>)}
+          <button className="add-memory-card" onClick={onScan}><GardenArtwork name="album" size={35} /><span>Leave a page for tomorrow</span><small>Take a photo or choose an image</small></button>
         </div>
       </section>
-      <footer className="page-colophon">慢慢收集，日日生长。<span>记忆花园 · 私人生活手账</span></footer>
+      <footer className="page-colophon">Gather slowly. Grow a little every day.<span>Memory Garden · A place for your days</span></footer>
       <AnimatePresence>
         {selectedTicket && (
           <TicketDetail
